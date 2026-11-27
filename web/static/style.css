@@ -1,0 +1,126 @@
+/* hlidskjalf, in the ravnix style: Catppuccin Mocha, one accent (Mauve),
+   Peach for "needs you", Red for failed, Blue for busy. Radius 0, nothing see-through,
+   no shadows, no colour ramps, no motion. */
+
+@font-face {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  src: url("/static/font/JetBrainsMonoNerdFontMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  src: url("/static/font/JetBrainsMonoNerdFontMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --crust: #11111b;
+  --mantle: #181825;
+  --base: #1e1e2e;
+  --surface0: #313244;
+  --surface1: #45475a;
+  --surface2: #585b70;
+  --overlay0: #6c7086;
+  --overlay1: #7f849c;
+  --subtext0: #a6adc8;
+  --subtext1: #bac2de;
+  --text: #cdd6f4;
+  --mauve: #cba6f7;
+  --peach: #fab387;
+  --red: #f38ba8;
+  --blue: #89b4fa;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+html { background: var(--base); }
+body {
+  background: var(--base); color: var(--text);
+  font-family: "JetBrainsMono Nerd Font Mono", monospace; font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+a { color: inherit; text-decoration: none; }
+i { font-style: normal; }
+
+/* Fixed widths, so the widest value moves nothing. */
+.w-pct { width: 6ch; font-variant-numeric: tabular-nums; }
+.w-size { width: 9ch; font-variant-numeric: tabular-nums; }
+.w-name { width: 18ch; font-variant-numeric: tabular-nums; }
+.w-age { width: 7ch; font-variant-numeric: tabular-nums; }
+
+/* The bar. */
+.bar {
+  height: 32px; background: var(--mantle);
+  display: flex; align-items: stretch; font-size: 14px;
+}
+.bar .brand { padding: 0 14px; display: flex; align-items: center; gap: 8px; color: var(--mauve); font-weight: 700; }
+.bar .tab { padding: 0 14px; display: flex; align-items: center; color: var(--subtext0); }
+.bar .tab:hover { background: var(--surface0); }
+.bar .tab.on { background: var(--mauve); color: var(--crust); font-weight: 700; }
+.bar .spacer { flex: 1; }
+.bar .stat { padding: 0 14px; display: flex; align-items: center; gap: 8px; color: var(--overlay1); }
+.bar .stat.warn { color: var(--peach); }
+.bar .clock { color: var(--mauve); font-weight: 700; }
+
+main { padding-bottom: 16px; }
+
+/* Section heads. */
+.sec { padding: 14px 16px 4px; color: var(--subtext0); display: flex; gap: 10px; align-items: center; }
+.sec b { color: var(--text); }
+.sec .rule { flex: 1; height: 1px; background: var(--surface0); }
+
+.stale { color: var(--overlay0); }
+.warn { color: var(--peach); }
+p.warn { padding: 4px 16px; }
+
+/* Since yesterday. */
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); margin: 6px 16px 0; }
+.cell { background: var(--mantle); padding: 10px 12px; border-right: 2px solid var(--base); border-bottom: 2px solid var(--mantle); }
+.cell:last-child { border-right: 0; }
+.cell .k { color: var(--subtext0); display: flex; gap: 8px; }
+.cell .k i { color: var(--mauve); }
+.cell .v { font-size: 16px; margin: 4px 0 2px; }
+.cell .v.muted { color: var(--overlay0); }
+.cell .d { color: var(--overlay1); font-size: 12px; line-height: 16px; height: 32px; overflow: hidden; }
+.cell .d.stale { color: var(--overlay0); }
+.cell.need .v { color: var(--peach); }
+.cell.need { border-bottom-color: var(--peach); }
+
+/* Machines. */
+table.m { width: calc(100% - 32px); margin: 4px 16px 0; border-collapse: collapse; table-layout: fixed; }
+table.m th, table.m td { box-sizing: content-box; overflow: hidden; }
+table.m td { padding: 5px 8px; height: 22px; white-space: nowrap; }
+table.m th { text-align: left; font-weight: 400; color: var(--overlay1); font-size: 12px; padding: 2px 8px; white-space: nowrap; }
+table.m tr:hover td { background: var(--surface0); }
+table.m th.num, table.m td.num { text-align: right; }
+td.name { font-weight: 700; }
+.spark { width: 206px; }
+svg.spark { display: block; }
+td.num.w { color: var(--peach); }
+td.num.stale { color: var(--overlay0); }
+.seen { width: auto; color: var(--overlay1); font-size: 12px; }
+td.seen.stale { color: var(--overlay0); }
+tr.away td { color: var(--overlay0); }
+tr.down td.name, tr.down td.seen { color: var(--red); }
+
+/* Core services. */
+.svc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 24px; margin: 4px 16px 16px; }
+.s { display: grid; grid-template-columns: 8px 18ch 1fr 7ch 8ch; gap: 8px; align-items: center; height: 28px; padding: 0 6px; }
+.s:hover { background: var(--surface0); }
+.dot { width: 8px; height: 8px; background: var(--subtext0); }
+.s.w .dot { background: var(--peach); }
+.s.r .dot { background: var(--red); }
+.s.r .sname { color: var(--red); }
+.s.m .dot, .s.missing .dot { background: var(--overlay0); }
+.s.missing .sname { color: var(--overlay0); }
+.sname { overflow: hidden; }
+.beats { display: flex; gap: 2px; height: 14px; }
+.beats span { flex: 1; background: var(--surface2); }
+.beats span.w { background: var(--peach); }
+.beats span.r { background: var(--red); }
+.beats span.n { background: var(--surface0); }
+.up, .ms { white-space: nowrap; overflow: hidden; text-align: right; color: var(--subtext0); font-size: 12px; }
+.ms.stale { color: var(--overlay0); }
+
+.foot { background: var(--mantle); color: var(--overlay1); font-size: 12px; padding: 7px 16px; display: flex; justify-content: space-between; }

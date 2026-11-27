@@ -1,0 +1,15 @@
+{{define "title"}}Status{{end}}
+{{define "main"}}{{with .Main}}
+<div class="sec"><b>sources</b><span class="rule"></span></div>
+{{range .Warnings}}<p class="warn">{{.}}</p>
+{{end}}<table class="m">
+<tr><th class="w-name">source</th><th class="w-age">state</th><th class="w-age">age</th><th class="seen">error</th></tr>
+{{range .Sources}}<tr><td class="w-name">{{.Name}}</td><td class="w-age{{if not .OK}} warn{{end}}">{{if .OK}}ok{{else}}stale{{end}}</td><td class="w-age">{{.Age}}</td><td class="seen">{{.Err}}</td></tr>
+{{end}}</table>
+
+<div class="sec"><b>browser timings</b><span>· ms, last {{.Keep}} per path</span><span class="rule"></span></div>
+<table class="m">
+<tr><th class="w-name">path</th><th class="w-age">n</th><th class="w-age">byte 50</th><th class="w-age">byte 95</th><th class="w-age">dom 50</th><th class="w-age">dom 95</th><th class="w-age">load 50</th><th class="w-age">load 95</th></tr>
+{{range .Timings}}<tr><td class="w-name">{{.Path}}</td><td class="w-age">{{.N}}</td>{{range .Values}}<td class="w-age">{{.}}</td>{{end}}</tr>
+{{end}}</table>
+{{end}}{{end}}
