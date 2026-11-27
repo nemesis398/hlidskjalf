@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -795,5 +796,74 @@ func TestOpenOutageEndingInTheAnswerJoinsItsAlert(t *testing.T) {
 	got := keepKumaAlerts(kept, fresh, since)
 	if len(got) != 1 || !got[0].item.Resolved || !got[0].item.At.Equal(t0) {
 		t.Fatalf("got %+v, want the one kept alert, resolved", got)
+	}
+}
+
+func TestPageOnlyMonitorsJoin(t *testing.T) {
+	b, k := filled()
+	k.set(func(f *fakeKuma) {
+		f.metrics = []kuma.MonitorMetric{
+			{ID: 1, Name: "alpha-metric", Type: "http", Status: 1, ResponseMS: 42},
+			{ID: 3, Name: "gamma", Type: "ping", Status: 0},
+		}
+		f.pages = map[string]kuma.Page{
+			"home": {Groups: []kuma.Group{{Name: "Services", Monitors: []kuma.Monitor{
+				{ID: 1, Name: "alpha", Type: "http"},
+				{ID: 6, Name: "epsilon", Type: "push"},
+				{ID: 7, Name: "web", Type: "group"},
+			}}}},
+			"other": {Groups: []kuma.Group{{Name: "Extra", Monitors: []kuma.Monitor{
+				{ID: 5, Name: "delta", Type: "push"},
+			}}}},
+		}
+		f.beats = map[string]kuma.Beats{
+			"home": {ByMonitor: map[int][]kuma.Beat{
+				1: {{Status: 0, Time: t0.Add(-time.Minute)}},
+				7: {{Status: 0, Time: t0.Add(-time.Minute)}},
+			}},
+			"other": {
+				ByMonitor: map[int][]kuma.Beat{5: { // newest first, to prove the sort
+					{Status: 0, Time: t0.Add(-10 * time.Minute), Msg: "no push"},
+					{Status: 1, Time: t0.Add(-20 * time.Minute)},
+				}},
+				Uptime24: map[int]float64{5: 0.75},
+			},
+		}
+	})
+	s := newStore(b, k, &clock{t: t0}, Options{StatusPages: []string{"home", "other"}})
+
+	s.pollKuma(context.Background())
+	type row struct {
+		ID         int
+		Name       string
+		Group      string
+		Type       string
+		Status     int
+		ResponseMS float64
+		Uptime24   float64
+		Last       time.Time
+		Recent     int
+	}
+	var got []row
+	for _, m := range s.Current().Monitors {
+		got = append(got, row{m.ID, m.Name, m.Group, m.Type, m.Status, m.ResponseMS, m.Uptime24, m.Last, len(m.Recent)})
+	}
+	want := []row{
+		{1, "alpha-metric", "Services", "http", 1, 42, 0, t0.Add(-time.Minute), 1},
+		{6, "epsilon", "Services", "push", 2, -1, 0, time.Time{}, 0},
+		{5, "delta", "Extra", "push", 0, -1, 0.75, t0.Add(-10 * time.Minute), 2},
+		{3, "gamma", "", "ping", 0, 0, 0, time.Time{}, 0},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Monitors =\n%+v\nwant\n%+v", got, want)
+	}
+
+	var subjects []string
+	for _, a := range kumaOnly(s.Current()) {
+		subjects = append(subjects, a.Subject)
+	}
+	slices.Sort(subjects)
+	if want := []string{"alpha-metric", "delta"}; !reflect.DeepEqual(subjects, want) {
+		t.Errorf("Kuma alert subjects = %v, want %v", subjects, want)
 	}
 }

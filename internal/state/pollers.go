@@ -275,10 +275,12 @@ type kumaAnswer struct {
 }
 
 // joinKuma joins the metrics to the status pages by monitor ID and collects
-// the outages since since. pages and beats are in slug order.
+// the outages since since. The monitors are the union of both, and the
+// metric's data wins where both hold a monitor. pages and beats are in slug order.
 func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beats, since time.Time) ([]MonitorState, kumaAnswer) {
 	groupOf := make(map[int]string)  // monitor ID: its first group
 	pageName := make(map[int]string) // monitor ID: its name on that page
+	var onPages []kuma.Monitor       // each monitor's first page entry, in page order
 	rank := make(map[string]int)     // group name: first position
 	for _, page := range pages {
 		for _, g := range page.Groups {
@@ -289,6 +291,7 @@ func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beat
 				if _, ok := groupOf[m.ID]; !ok {
 					groupOf[m.ID] = g.Name
 					pageName[m.ID] = m.Name
+					onPages = append(onPages, m)
 				}
 			}
 		}
@@ -336,6 +339,34 @@ func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beat
 		if all := beatsOf[m.ID]; len(all) > 0 {
 			ms.Recent = all[max(0, len(all)-maxRecent):]
 			ms.Last = all[len(all)-1].Time
+		}
+		monitors = append(monitors, ms)
+	}
+	// Kuma's metrics hold a monitor only after its first beat since Kuma's
+	// last restart, so weekly push monitors and paused ones are missing there
+	// for days while the status pages still list them.
+	for _, m := range onPages {
+		if _, ok := names[m.ID]; ok {
+			continue
+		}
+		if m.Type == "group" {
+			isGroup[m.ID] = true
+			continue
+		}
+		ms := MonitorState{
+			ID:         m.ID,
+			Name:       m.Name,
+			Group:      groupOf[m.ID],
+			Type:       m.Type,
+			Status:     2, // pending until it has a beat
+			ResponseMS: -1,
+			Uptime24:   uptime[m.ID],
+		}
+		if all := beatsOf[m.ID]; len(all) > 0 {
+			newest := all[len(all)-1]
+			ms.Recent = all[max(0, len(all)-maxRecent):]
+			ms.Last = newest.Time
+			ms.Status = newest.Status
 		}
 		monitors = append(monitors, ms)
 	}
