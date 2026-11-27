@@ -14,15 +14,18 @@ import (
 // defaultTimezone is used when the file leaves the timezone empty.
 const defaultTimezone = "Europe/Berlin"
 
-// scopes are the permissions a token may carry.
-var scopes = map[string]bool{
-	"read":     true,
-	"helper":   true,
-	"wake":     true,
-	"archive":  true,
-	"bridge":   true,
-	"survey":   true,
-	"mc-stats": true,
+// Scopes are the permissions a token may carry, in the order the docs list
+// them. Package auth checks routes against the same list.
+var Scopes = []string{"read", "helper", "wake", "archive", "bridge", "survey", "mc-stats"}
+
+// ValidScope reports whether s is one of Scopes.
+func ValidScope(s string) bool {
+	for _, k := range Scopes {
+		if s == k {
+			return true
+		}
+	}
+	return false
 }
 
 // Config is the hub's configuration.
@@ -141,7 +144,7 @@ func (t Token) validate(i int) error {
 	if t.Client == "" {
 		return fmt.Errorf("config: tokens[%d].client missing", i)
 	}
-	if !scopes[t.Scope] {
+	if !ValidScope(t.Scope) {
 		return fmt.Errorf("config: tokens[%d].scope %q is not a known scope", i, t.Scope)
 	}
 	if !isSHA256(t.SHA256) {

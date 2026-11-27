@@ -40,7 +40,7 @@ func TestVersionPrints(t *testing.T) {
 }
 
 func TestStubsExit70(t *testing.T) {
-	for _, name := range []string{"serve", "helper", "wake", "archive", "inventory", "token", "bench"} {
+	for _, name := range []string{"serve", "helper", "wake", "archive", "inventory", "bench"} {
 		_, errb := capture(t)
 		if got := run([]string{name}); got != 70 {
 			t.Errorf("%s: exit = %d, want 70", name, got)

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/nemesis398/hlidskjalf/internal/auth"
+	"github.com/nemesis398/hlidskjalf/internal/config"
 )
 
 const tokenUsage = "usage: hlidskjalf token new CLIENT SCOPE\nscopes: "
@@ -14,7 +15,7 @@ const tokenUsage = "usage: hlidskjalf token new CLIENT SCOPE\nscopes: "
 // and nothing else, on stderr, so the two can be redirected apart.
 func runToken(args []string) int {
 	if len(args) != 3 || args[0] != "new" {
-		fmt.Fprintln(stderr, tokenUsage+strings.Join(auth.Scopes, ", "))
+		fmt.Fprintln(stderr, tokenUsage+strings.Join(config.Scopes, ", "))
 		return 64
 	}
 	secret, tok, err := auth.NewToken(args[1], args[2])

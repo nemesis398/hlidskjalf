@@ -21,10 +21,6 @@ import (
 	"github.com/nemesis398/hlidskjalf/internal/config"
 )
 
-// Scopes are the scopes a token may carry. It mirrors the list that
-// config.Load accepts.
-var Scopes = []string{"read", "helper", "wake", "archive", "bridge", "survey", "mc-stats"}
-
 // tokenBytes is the number of random bytes in a new token.
 const tokenBytes = 32
 
@@ -74,7 +70,7 @@ func Bearer(tokens []config.Token, scopes ...string) func(http.Handler) http.Han
 	}
 	want := map[string]bool{}
 	for _, s := range scopes {
-		if !knownScope(s) {
+		if !config.ValidScope(s) {
 			panic(fmt.Sprintf("auth.Bearer: unknown scope %q", s))
 		}
 		want[s] = true
@@ -181,15 +177,6 @@ func refuse(w http.ResponseWriter, status int, challenge string) {
 	http.Error(w, http.StatusText(status), status)
 }
 
-func knownScope(s string) bool {
-	for _, k := range Scopes {
-		if s == k {
-			return true
-		}
-	}
-	return false
-}
-
 // validClient reports whether c is a client name: lowercase letters, digits
 // and inner hyphens, like "claude-code". The narrow alphabet keeps Line's
 // output valid YAML without escaping.
@@ -212,8 +199,8 @@ func NewToken(client, scope string) (secret string, tok config.Token, err error)
 	if !validClient(client) {
 		return "", config.Token{}, fmt.Errorf("auth: client %q must be lowercase letters, digits and hyphens", client)
 	}
-	if !knownScope(scope) {
-		return "", config.Token{}, fmt.Errorf("auth: scope %q is not one of %s", scope, strings.Join(Scopes, ", "))
+	if !config.ValidScope(scope) {
+		return "", config.Token{}, fmt.Errorf("auth: scope %q is not one of %s", scope, strings.Join(config.Scopes, ", "))
 	}
 	b := make([]byte, tokenBytes)
 	if _, err := rand.Read(b); err != nil {
