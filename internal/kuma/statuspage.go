@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -180,12 +181,27 @@ func (c *Client) Heartbeats(ctx context.Context, slug string) (Beats, error) {
 // get performs one GET request against the instance and decodes the JSON
 // answer into out.
 func (c *Client) get(ctx context.Context, path string, out any) error {
+	return c.read(ctx, path, "", func(body io.Reader) error {
+		if err := json.NewDecoder(body).Decode(out); err != nil {
+			return fmt.Errorf("kuma: decode %s: %w", path, err)
+		}
+		return nil
+	})
+}
+
+// read performs one GET request against the instance and hands the body of a
+// 2xx answer to parse. A non-empty apiKey is sent as HTTP Basic auth with an
+// empty user name.
+func (c *Client) read(ctx context.Context, path, apiKey string, parse func(io.Reader) error) error {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
 		return fmt.Errorf("kuma: build request for %s: %w", path, err)
+	}
+	if apiKey != "" {
+		req.SetBasicAuth("", apiKey)
 	}
 
 	resp, err := c.hc.Do(req)
@@ -197,8 +213,5 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("kuma: %s answered %d", path, resp.StatusCode)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("kuma: decode %s: %w", path, err)
-	}
-	return nil
+	return parse(resp.Body)
 }

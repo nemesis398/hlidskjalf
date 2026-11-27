@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,28 +45,17 @@ func (c *Client) Metrics(ctx context.Context) ([]MonitorMetric, error) {
 		return nil, fmt.Errorf("kuma: %s without an API key answers 401", path)
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	var metrics []MonitorMetric
+	err := c.read(ctx, path, c.apiKey, func(body io.Reader) error {
+		var err error
+		metrics, err = parseMetrics(body)
+		if err != nil {
+			return fmt.Errorf("kuma: parse %s: %w", path, err)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("kuma: build request for %s: %w", path, err)
-	}
-	req.SetBasicAuth("", c.apiKey)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("kuma: request %s: %w", path, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, fmt.Errorf("kuma: %s answered %d", path, resp.StatusCode)
-	}
-
-	metrics, err := parseMetrics(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("kuma: parse %s: %w", path, err)
+		return nil, err
 	}
 	return metrics, nil
 }
