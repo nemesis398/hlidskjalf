@@ -276,3 +276,12 @@ func TestScopesIsACopy(t *testing.T) {
 		t.Fatal("changing the slice from Scopes changed the accepted scopes")
 	}
 }
+
+func TestEmptyAllowedUserRejected(t *testing.T) {
+	cfg := validConfig()
+	cfg["allowed_users"] = []string{"alice", ""}
+	_, err := Load(writeConfig(t, cfg))
+	if err == nil || !strings.Contains(err.Error(), "allowed_users[1]") {
+		t.Fatalf("Load = %v, want an error naming allowed_users[1]", err)
+	}
+}

@@ -2,7 +2,7 @@
 {{define "main"}}{{with .Main}}
 <div class="sec"><b>since yesterday {{.Since}}</b><span class="rule"></span></div>
 <div class="summary">
-{{range .Cells}}<div class="cell{{if .Need}} need{{end}}"><div class="k"><i>{{.Icon}}</i>{{.Key}}</div><div class="v{{if .Muted}} muted{{end}}">{{.Value}}</div><div class="d{{if .Stale}} stale{{end}}">{{.Detail}}</div></div>
+{{range .Cells}}<div class="cell{{if .Need}} need{{end}}{{if .Stale}} stale{{end}}"><div class="k"><i>{{.Icon}}</i>{{.Key}}</div><div class="v{{if .Muted}} muted{{end}}">{{.Value}}</div><div class="d{{if .Stale}} stale{{end}}">{{.Detail}}</div></div>
 {{end}}</div>
 
 <div class="sec"><b>machines</b><span>· cpu, last 24 h</span>{{with .StatsAge}}<span class="stale">· {{.}}</span>{{end}}<span class="rule"></span></div>
@@ -13,7 +13,7 @@
 
 <div class="sec"><b>core services</b><span>· uptime 24 h, last {{.BeatCount}} beats</span><span class="rule"></span></div>
 <div class="svc">
-{{range .Services}}<div class="s{{.Class}}"><span class="dot"></span><span class="sname w-name">{{.Name}}</span><span class="beats">{{range .Beats}}<span{{with .}} class="{{.}}"{{end}}></span>{{end}}</span><span class="up w-pct">{{.Uptime}}</span><span class="ms w-age{{.MSClass}}">{{.MS}}</span></div>
+{{range .Services}}<div class="s{{.Class}}"><span class="dot{{.Stale}}"></span><span class="sname w-name{{.Stale}}">{{.Name}}</span><span class="beats{{.Stale}}">{{range .Beats}}<span{{with .}} class="{{.}}"{{end}}></span>{{end}}</span><span class="up w-pct{{.Stale}}">{{.Uptime}}</span><span class="ms w-age{{.MSClass}}">{{.MS}}</span></div>
 {{end}}</div>
 
 <footer class="foot"><span>Everything not listed above is fine.</span><span>data:{{range $i, $s := .Sources}}{{if $i}} ·{{end}} <span{{if not $s.OK}} class="stale"{{end}}>{{$s.Name}} {{$s.Age}}</span>{{end}}</span></footer>

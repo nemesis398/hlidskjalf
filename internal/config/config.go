@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -129,6 +130,11 @@ func (c *Config) validate() error {
 	}
 	if len(c.AllowedUsers) == 0 {
 		return fmt.Errorf("config: allowed_users missing")
+	}
+	for i, u := range c.AllowedUsers {
+		if strings.TrimSpace(u) == "" {
+			return fmt.Errorf("config: allowed_users[%d] is empty", i)
+		}
 	}
 	if c.Timezone == "" {
 		c.Timezone = defaultTimezone

@@ -16,11 +16,13 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/nemesis398/hlidskjalf/internal/beszel"
 	"github.com/nemesis398/hlidskjalf/internal/config"
 	"github.com/nemesis398/hlidskjalf/internal/state"
 	assets "github.com/nemesis398/hlidskjalf/web"
@@ -56,6 +58,7 @@ type Server struct {
 	secret []byte // the edge secret; empty lets nobody in
 	users  map[string]bool
 	away   map[string]bool
+	expiry time.Time // the Beszel token's expiry; zero when unknown
 
 	pages   map[string]*template.Template // by template file, each joined with layout.html
 	static  map[string]asset
@@ -100,6 +103,9 @@ func newServer(cfg config.Config, st *state.Store, now func() time.Time) *Server
 	if len(s.secret) == 0 {
 		slog.Error("web: no edge secret, every page answers 403", "env", cfg.EdgeSecretEnv)
 	}
+	if cfg.Beszel.TokenEnv != "" {
+		s.expiry, _ = beszel.TokenExpiry(os.Getenv(cfg.Beszel.TokenEnv))
+	}
 	s.pages = s.parsePages("home.html", "status.html")
 
 	mux := http.NewServeMux()
@@ -124,12 +130,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // requireUser passes a request only when X-Hlidskjalf-Edge carries the edge
-// secret and Remote-User is an allowed user. Caddy sets both after Authelia;
+// secret and Remote-User is a non-empty, allowed user. Caddy sets both after Authelia;
 // a bearer token never passes here.
 func (s *Server) requireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edge := []byte(r.Header.Get("X-Hlidskjalf-Edge"))
-		if len(s.secret) == 0 || subtle.ConstantTimeCompare(edge, s.secret) != 1 || !s.users[r.Header.Get("Remote-User")] {
+		user := r.Header.Get("Remote-User")
+		if len(s.secret) == 0 || subtle.ConstantTimeCompare(edge, s.secret) != 1 || user == "" || !s.users[user] {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -233,8 +240,34 @@ func loadStatic() map[string]asset {
 	if err != nil {
 		panic(err)
 	}
+	// A stylesheet names other static files (the fonts); give each its hash,
+	// then hash the rewritten stylesheet, so no immutable URL goes unhashed.
+	for p, a := range out {
+		if path.Ext(p) != ".css" {
+			continue
+		}
+		a.body = staticRefRE.ReplaceAllFunc(a.body, func(m []byte) []byte {
+			name := string(staticRefRE.FindSubmatch(m)[1])
+			ref, ok := out[name]
+			if !ok {
+				panic("web: " + p + " names a missing static file " + name)
+			}
+			return []byte(`url("/static/` + name + "?h=" + ref.hash + `")`)
+		})
+		sum := sha256.Sum256(a.body)
+		a.hash = hex.EncodeToString(sum[:6])
+		var gz bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+		zw.Write(a.body)
+		zw.Close()
+		a.gz = gz.Bytes()
+		out[p] = a
+	}
 	return out
 }
+
+// staticRefRE matches a url("/static/...") reference without a query.
+var staticRefRE = regexp.MustCompile(`url\("/static/([^"?]+)"\)`)
 
 // staticURL is the URL of a static file, with its content hash so an
 // immutable cache never keeps an old copy.
@@ -287,12 +320,16 @@ type statusView struct {
 	Sources  []statusSource
 	Keep     int
 	Timings  []timingRow
+	Expiry   string // the Beszel token's expiry date; empty when unknown
 }
 
 func (s *Server) serveStatus(w http.ResponseWriter, r *http.Request) {
 	snap := s.st.Current()
 	now := s.now()
 	v := statusView{Keep: keepTimings, Timings: s.timings.rows()}
+	if !s.expiry.IsZero() {
+		v.Expiry = s.expiry.UTC().Format("2006-01-02")
+	}
 	for _, name := range sourceNames(snap.Sources) {
 		src := snap.Sources[name]
 		a := age(now, src.At)

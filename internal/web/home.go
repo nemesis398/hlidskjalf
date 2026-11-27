@@ -48,6 +48,7 @@ type machine struct {
 
 type service struct {
 	Name, Class, Uptime, MS, MSClass string
+	Stale                            string // " stale" on every value when Kuma is stale
 	Beats                            []string
 }
 
@@ -76,6 +77,7 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 	for _, sys := range sortedSystems(snap) {
 		m := machine{Name: sys.Name, CPU: "·", Mem: "·", Disk: "·"}
 		points := snap.CPU24[sys.ID]
+		word := "" // what a row without data says instead of its uptime
 		switch {
 		case sys.Status == "up":
 			m.Spark = chart.Sparkline(points, sparkW, sparkH)
@@ -86,23 +88,34 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 				v.needs++
 			}
 		case sys.Status == "down" && s.away[sys.Name]:
-			m.Class, m.Spark, m.Seen = "away", chart.Sparkline(nil, sparkW, sparkH), "away"
+			word = "away"
+			m.Class, m.Spark, m.Seen = "away", chart.Sparkline(nil, sparkW, sparkH), word
 			if n := len(points); n > 0 {
 				m.Seen += " " + age(now, points[n-1].T)
 			}
 		case sys.Status == "down":
-			m.Class, m.Spark, m.Seen = "down", chart.Sparkline(nil, sparkW, sparkH), "down"
+			word = "down"
+			m.Class, m.Spark, m.Seen = "down", chart.Sparkline(nil, sparkW, sparkH), word
 			if n := len(points); n > 0 {
 				m.Seen += " " + age(now, points[n-1].T)
 			}
 			v.needs++
 		default: // paused or pending: neither data nor a failure
-			m.Class, m.Spark, m.Seen = "away", chart.Sparkline(nil, sparkW, sparkH), sys.Status
+			word = sys.Status
+			m.Class, m.Spark, m.Seen = "away", chart.Sparkline(nil, sparkW, sparkH), word
 		}
+		// A stale Beszel turns every value it feeds Overlay0 and puts its age
+		// in the last column. A disk that needs you stays Peach, as it is
+		// counted; a row without data keeps its word; a down row is not Red.
 		if !beszel.OK {
 			m.CPUClass, m.MemClass, m.SeenClass = " stale", " stale", " stale"
-			m.DiskClass = strings.Replace(m.DiskClass, " w", "", 1) + " stale"
-			m.Seen = age(now, beszel.At)
+			if m.DiskClass == "" {
+				m.DiskClass = " stale"
+			}
+			m.Seen = strings.TrimSpace(word + " " + age(now, beszel.At))
+			if m.Class == "down" {
+				m.Class = "down stale"
+			}
 		}
 		v.Machines = append(v.Machines, m)
 	}
@@ -238,7 +251,7 @@ func serviceRow(name string, m *state.MonitorState, kuma state.Source, now time.
 		}
 	}
 	if !kuma.OK {
-		sv.MS, sv.MSClass = age(now, kuma.At), " stale"
+		sv.MS, sv.MSClass, sv.Stale = age(now, kuma.At), " stale", " stale"
 	}
 	return sv
 }

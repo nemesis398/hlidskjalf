@@ -37,11 +37,15 @@ func runServe(args []string) int {
 		return 78
 	}
 
-	token := os.Getenv(cfg.Beszel.TokenEnv)
-	if token == "" {
-		fmt.Fprintf(stderr, "hlidskjalf serve: %s is empty\n", cfg.Beszel.TokenEnv)
-		return 78
+	// Every secret comes from the environment; an unset or empty one is a
+	// configuration error, not a hub that serves 403 or polls without a key.
+	for _, env := range []string{cfg.Beszel.TokenEnv, cfg.Kuma.APIKeyEnv, cfg.EdgeSecretEnv} {
+		if os.Getenv(env) == "" {
+			fmt.Fprintf(stderr, "hlidskjalf serve: %s is empty\n", env)
+			return 78
+		}
 	}
+	token := os.Getenv(cfg.Beszel.TokenEnv)
 	expiry, err := beszel.TokenExpiry(token)
 	if err != nil {
 		slog.Warn("serve: the Beszel token's expiry is unknown", "err", err)

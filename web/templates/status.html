@@ -2,7 +2,8 @@
 {{define "main"}}{{with .Main}}
 <div class="sec"><b>sources</b><span class="rule"></span></div>
 {{range .Warnings}}<p class="warn">{{.}}</p>
-{{end}}<table class="m">
+{{end}}<p>beszel token {{with .Expiry}}expires {{.}}{{else}}expiry unknown{{end}}</p>
+<table class="m">
 <tr><th class="w-name">source</th><th class="w-age">state</th><th class="w-age">age</th><th class="seen">error</th></tr>
 {{range .Sources}}<tr><td class="w-name">{{.Name}}</td><td class="w-age{{if not .OK}} warn{{end}}">{{if .OK}}ok{{else}}stale{{end}}</td><td class="w-age">{{.Age}}</td><td class="seen">{{.Err}}</td></tr>
 {{end}}</table>

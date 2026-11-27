@@ -1,6 +1,9 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -373,5 +377,103 @@ func BenchmarkHome(b *testing.B) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		io.Discard.Write(rec.Body.Bytes())
+	}
+}
+
+func TestEmptyRemoteUserRefused(t *testing.T) {
+	snap := fixture(t, "normal")
+	cfg := testConfig(snap)
+	cfg.AllowedUsers = []string{"alice", ""}
+	h := testServer(t, cfg, snap)
+	for _, path := range []string{"/", "/status"} {
+		if got := get(t, h, path, "", testSecret).Code; got != http.StatusForbidden {
+			t.Errorf("%s with the edge secret and no Remote-User: %d, want 403", path, got)
+		}
+	}
+}
+
+func TestEveryStaticURLIsHashed(t *testing.T) {
+	snap := fixture(t, "normal")
+	h := testServer(t, testConfig(snap), snap)
+	css := get(t, h, "/static/style.css", "", "").Body.String()
+	status := get(t, h, "/status", "alice", testSecret).Body.String()
+	urlRE := regexp.MustCompile(`/static/[^"')\s]+`)
+	urls := urlRE.FindAllString(home(t, testConfig(snap), snap)+status+css, -1)
+	if len(urls) < 4 {
+		t.Fatalf("found only %d static URLs: %v", len(urls), urls)
+	}
+	for _, u := range urls {
+		p, hash, ok := strings.Cut(u, "?h=")
+		if !ok {
+			t.Errorf("%s carries no ?h=", u)
+			continue
+		}
+		rec := get(t, h, p, "", "")
+		sum := sha256.Sum256(rec.Body.Bytes())
+		if rec.Code != http.StatusOK || hex.EncodeToString(sum[:6]) != hash {
+			t.Errorf("%s: %d, hash of the served file is %x", u, rec.Code, sum[:6])
+		}
+	}
+}
+
+func TestStaleBeszelKeepsMarks(t *testing.T) {
+	snap := fixture(t, "normal")
+	snap.Sources["beszel"] = state.Source{At: snap.At.Add(-12 * time.Minute), Err: "beszel: no systems"}
+	snap.Systems[0].Info.DiskPct = 85.0
+	snap.Systems[1].Info.DiskPct = 12.0
+	snap.Systems[2].Status = "down"
+	html := home(t, testConfig(snap), snap)
+	alpha := row(t, html, "alpha")
+	if !strings.Contains(alpha, `<td class="num w-pct w">85.0</td>`) || !strings.Contains(alpha, `<td class="seen w-age stale">12 min</td>`) {
+		t.Errorf("stale disk at 85 %% lacks Peach or its age: %s", alpha)
+	}
+	if !strings.Contains(html, iconNeeds+` 1 needs you</a>`) {
+		t.Errorf("needs-you count is not 1")
+	}
+	if g := row(t, html, "gamma"); !strings.Contains(g, `<td class="seen w-age stale">away 12 min</td>`) {
+		t.Errorf("stale away row lost its word: %s", g)
+	}
+	cfg := testConfig(snap)
+	cfg.AwayWhenDown = nil
+	g := row(t, home(t, cfg, snap), "gamma")
+	if !strings.HasPrefix(g, `<tr class="down stale">`) || !strings.Contains(g, `>down 12 min</td>`) {
+		t.Errorf("stale down row: %s", g)
+	}
+	css := readStatic(t, "style.css")
+	if !regexp.MustCompile(`tr\.down\.stale td\.name, tr\.down\.stale td\.seen \{[^}]*var\(--overlay0\)`).MatchString(css) {
+		t.Errorf("a stale down row is not Overlay0 in style.css")
+	}
+}
+
+func TestStaleKumaMarksEveryValue(t *testing.T) {
+	snap := fixture(t, "normal")
+	snap.Sources["kuma"] = state.Source{At: snap.At.Add(-5 * time.Minute), Err: "kuma: timeout"}
+	html := home(t, testConfig(snap), snap)
+	for _, want := range []string{`<span class="dot stale">`, `<span class="beats stale">`, `<span class="up w-pct stale">`, `<span class="ms w-age stale">5 min</span>`} {
+		if n := strings.Count(html, want); n != len(testConfig(snap).CoreServices) {
+			t.Errorf("%q on %d services, want every one", want, n)
+		}
+	}
+	if !regexp.MustCompile(`<div class="cell[^"]* stale"><div class="k"><i>` + iconBackups).MatchString(html) {
+		t.Errorf("the backups cell is not stale")
+	}
+	css := readStatic(t, "style.css")
+	for _, sel := range []string{`.s .dot.stale`, `.beats.stale span:not(.n)`, `.up.stale`, `.cell.stale .v`} {
+		if !regexp.MustCompile(regexp.QuoteMeta(sel) + `[^{]*\{[^}]*var\(--overlay0\)`).MatchString(css) {
+			t.Errorf("%s is not Overlay0 in style.css", sel)
+		}
+	}
+}
+
+func TestStatusShowsTokenExpiry(t *testing.T) {
+	snap := fixture(t, "normal")
+	cfg := testConfig(snap)
+	cfg.Beszel.TokenEnv = "HLIDSKJALF_TEST_BESZEL_TOKEN"
+	exp := snap.At.Add(200 * 24 * time.Hour).UTC()
+	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"exp":` + strconv.FormatInt(exp.Unix(), 10) + `}`))
+	t.Setenv(cfg.Beszel.TokenEnv, "x."+payload+".y")
+	status := get(t, testServer(t, cfg, snap), "/status", "alice", testSecret).Body.String()
+	if want := "beszel token expires " + exp.Format("2006-01-02"); !strings.Contains(status, want) {
+		t.Errorf("/status lacks %q", want)
 	}
 }

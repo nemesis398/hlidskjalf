@@ -84,6 +84,7 @@ p.warn { padding: 4px 16px; }
 .cell .v.muted { color: var(--overlay0); }
 .cell .d { color: var(--overlay1); font-size: 12px; line-height: 16px; height: 32px; overflow: hidden; }
 .cell .d.stale { color: var(--overlay0); }
+.cell.stale .v { color: var(--overlay0); }
 .cell.need .v { color: var(--peach); }
 .cell.need { border-bottom-color: var(--peach); }
 
@@ -124,3 +125,10 @@ tr.down td.name, tr.down td.seen { color: var(--red); }
 .ms.stale { color: var(--overlay0); }
 
 .foot { background: var(--mantle); color: var(--overlay1); font-size: 12px; padding: 7px 16px; display: flex; justify-content: space-between; }
+
+/* A stale source: Overlay0 on every value it feeds. A disk or backup that
+   needs you stays Peach; a stale down row or service is not Red. */
+tr.down.stale td.name, tr.down.stale td.seen { color: var(--overlay0); }
+.s .dot.stale { background: var(--overlay0); }
+.s .sname.stale, .up.stale { color: var(--overlay0); }
+.beats.stale span:not(.n) { background: var(--overlay0); }
