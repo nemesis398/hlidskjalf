@@ -1,0 +1,50 @@
+# HELP monitor_cert_days_remaining The number of days remaining until the certificate expires
+# TYPE monitor_cert_days_remaining gauge
+monitor_cert_days_remaining{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null"} 71
+# HELP monitor_cert_is_valid Is the certificate still valid? (1 = Yes, 0= No)
+# TYPE monitor_cert_is_valid gauge
+monitor_cert_is_valid{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null"} 1
+# HELP monitor_uptime_ratio Uptime ratio calculated over sliding window specified by the 'window' label. (0.0 - 1.0)
+# TYPE monitor_uptime_ratio gauge
+monitor_uptime_ratio{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null",window="1d"} 0.9395833333333333
+monitor_uptime_ratio{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null",window="30d"} 0.5157633971347776
+monitor_uptime_ratio{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null",window="365d"} 0.33738977217524474
+monitor_uptime_ratio{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null",window="1d"} 1
+monitor_uptime_ratio{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null",window="30d"} 0.9998363912586187
+monitor_uptime_ratio{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null",window="365d"} 0.9996212308351037
+monitor_uptime_ratio{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null",window="1d"} 0.9989247311827957
+monitor_uptime_ratio{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null",window="30d"} 0.9997700815605411
+monitor_uptime_ratio{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null",window="365d"} 0.9996641029395299
+# HELP monitor_response_time_seconds Average response time in seconds calculated over sliding window specified by the 'window' label
+# TYPE monitor_response_time_seconds gauge
+monitor_response_time_seconds{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null",window="1d"} 0.003564671101256467
+monitor_response_time_seconds{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null",window="30d"} 0.0035860709592641254
+monitor_response_time_seconds{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null",window="365d"} 0.004206725724186739
+monitor_response_time_seconds{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null",window="1d"} 0.01789861111111111
+monitor_response_time_seconds{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null",window="30d"} 0.02435167609518911
+monitor_response_time_seconds{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null",window="365d"} 0.0243481960461285
+monitor_response_time_seconds{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null",window="1d"} 0
+monitor_response_time_seconds{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null",window="30d"} 0
+monitor_response_time_seconds{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null",window="365d"} 0
+# HELP monitor_response_time Monitor Response Time (ms)
+# TYPE monitor_response_time gauge
+monitor_response_time{monitor_id="43",monitor_name="orphan-push",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+monitor_response_time{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null"} 5
+monitor_response_time{monitor_id="11",monitor_name="delta (102)",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+monitor_response_time{monitor_id="1",monitor_name="alpha",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+monitor_response_time{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null"} 18
+monitor_response_time{monitor_id="10",monitor_name="gamma (101)",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+monitor_response_time{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+monitor_response_time{monitor_id="30",monitor_name="beta-backup",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+monitor_response_time{monitor_id="28",monitor_name="alpha-backup",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} -1
+# HELP monitor_status Monitor Status (1 = UP, 0= DOWN, 2= PENDING, 3= MAINTENANCE)
+# TYPE monitor_status gauge
+monitor_status{monitor_id="43",monitor_name="orphan-push",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="2",monitor_name="Hosts",monitor_type="group",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="11",monitor_name="delta (102)",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="1",monitor_name="alpha",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="21",monitor_name="example-site",monitor_type="keyword",monitor_url="https://example.org/",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="10",monitor_name="gamma (101)",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="5",monitor_name="beta",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 0
+monitor_status{monitor_id="30",monitor_name="beta-backup",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="28",monitor_name="alpha-backup",monitor_type="push",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
