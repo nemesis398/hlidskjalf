@@ -386,3 +386,26 @@ func TestMetricsOddLabels(t *testing.T) {
 		}
 	})
 }
+
+// A missing or unparsable response line is an unknown response time, -1, not 0.
+func TestMetricsUnknownResponseIsNegative(t *testing.T) {
+	body := `monitor_status{monitor_id="7",monitor_name="a",monitor_type="http"} 1
+monitor_status{monitor_id="8",monitor_name="b",monitor_type="http"} 1
+monitor_response_time{monitor_id="8",monitor_name="b",monitor_type="http"} NaNx
+monitor_status{monitor_id="9",monitor_name="c",monitor_type="http"} 1
+monitor_response_time{monitor_id="9",monitor_name="c",monitor_type="http"} 0
+`
+	metrics, err := parseMetrics(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]float64{7: -1, 8: -1, 9: 0}
+	if len(metrics) != len(want) {
+		t.Fatalf("got %d monitors, want %d", len(metrics), len(want))
+	}
+	for _, m := range metrics {
+		if m.ResponseMS != want[m.ID] {
+			t.Errorf("response time of monitor %d = %v, want %v", m.ID, m.ResponseMS, want[m.ID])
+		}
+	}
+}

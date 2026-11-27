@@ -477,3 +477,48 @@ func TestStatusShowsTokenExpiry(t *testing.T) {
 		t.Errorf("/status lacks %q", want)
 	}
 }
+
+// svc returns the service row of Home that names name.
+func svc(t *testing.T, html, name string) string {
+	t.Helper()
+	for _, d := range regexp.MustCompile(`<div class="s[ "].*?</div>`).FindAllString(html, -1) {
+		if strings.Contains(d, ">"+name+"</span>") {
+			return d
+		}
+	}
+	t.Fatalf("no service row for %s", name)
+	return ""
+}
+
+// firstPolled returns the first core service of snap that is not a push monitor.
+func firstPolled(t *testing.T, snap *state.Snapshot) *state.MonitorState {
+	t.Helper()
+	core := testConfig(snap).CoreServices
+	for i := range snap.Monitors {
+		if m := &snap.Monitors[i]; m.Type != "push" && slices.Contains(core, m.Name) {
+			return m
+		}
+	}
+	t.Fatal("the fixture has no polled core service")
+	return nil
+}
+
+// Kuma's uptime is a ratio; Home shows it as a percentage.
+func TestUptimeRatioIsAPercentage(t *testing.T) {
+	snap := fixture(t, "normal")
+	m := firstPolled(t, snap)
+	m.Uptime24 = 0.9861
+	if d := svc(t, home(t, testConfig(snap), snap), m.Name); !strings.Contains(d, `w-pct">98.6%</span>`) {
+		t.Errorf("uptime 0.9861 does not read 98.6%%: %s", d)
+	}
+}
+
+// A negative response time is unknown, not 0 ms.
+func TestUnknownResponseReadsDot(t *testing.T) {
+	snap := fixture(t, "normal")
+	m := firstPolled(t, snap)
+	m.ResponseMS = -1
+	if d := svc(t, home(t, testConfig(snap), snap), m.Name); !strings.Contains(d, `<span class="ms w-age">·</span>`) {
+		t.Errorf("response time -1 does not read ·: %s", d)
+	}
+}

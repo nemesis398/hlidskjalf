@@ -155,3 +155,18 @@ func TestEmptyInventoryAddsNothing(t *testing.T) {
 		}
 	}
 }
+
+// Before Beszel or Kuma has answered once, their empty lists say nothing about
+// coverage: no host counts as missing.
+func TestNeverPolledSourceSkipsCoverage(t *testing.T) {
+	for _, name := range []string{"beszel", "kuma"} {
+		t.Run(name, func(t *testing.T) {
+			snap := fixture(t, "normal")
+			snap.Sources[name] = state.Source{Err: "not polled yet"}
+			base := needsOnHome(t, snap, inventory.Inventory{})
+			if got := needsOnHome(t, snap, testInventory()); got != base {
+				t.Errorf("needs-you count = %d, want %d without the coverage rows", got, base)
+			}
+		})
+	}
+}

@@ -29,7 +29,7 @@ type MonitorMetric struct {
 	// Status is the value of monitor_status.
 	Status int
 	// ResponseMS is the value of monitor_response_time. It is -1 for push
-	// monitors.
+	// monitors and when the line is missing or unparsable.
 	ResponseMS float64
 	// Uptime1d is the value of monitor_uptime_ratio with window "1d".
 	Uptime1d float64
@@ -89,9 +89,10 @@ func parseMetrics(r io.Reader) ([]MonitorMetric, error) {
 		entry, ok := byID[id]
 		if !ok {
 			entry = &MonitorMetric{
-				ID:   id,
-				Name: labels["monitor_name"],
-				Type: labels["monitor_type"],
+				ID:         id,
+				Name:       labels["monitor_name"],
+				Type:       labels["monitor_type"],
+				ResponseMS: -1,
 			}
 			byID[id] = entry
 		}

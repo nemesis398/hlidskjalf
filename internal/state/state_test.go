@@ -621,6 +621,8 @@ func TestOneBeszelCallFailingLeavesSystemsFresh(t *testing.T) {
 		{"containers", func(f *fakeBeszel) { f.containersErr = errBoom }, "beszel-stats"},
 		{"20m stats", func(f *fakeBeszel) { f.statsErr = errBoom }, "beszel-stats"},
 		{"alerts", func(f *fakeBeszel) { f.eventsErr = errBoom }, "beszel-alerts"},
+		{"empty containers", func(f *fakeBeszel) { f.containers = nil }, "beszel-stats"},
+		{"empty 20m stats", func(f *fakeBeszel) { f.stats = nil }, "beszel-stats"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
@@ -865,5 +867,53 @@ func TestPageOnlyMonitorsJoin(t *testing.T) {
 	slices.Sort(subjects)
 	if want := []string{"alpha-metric", "delta"}; !reflect.DeepEqual(subjects, want) {
 		t.Errorf("Kuma alert subjects = %v, want %v", subjects, want)
+	}
+}
+
+// An expired Beszel token answers 200 with no items on every collection: no
+// half is replaced by empty, and no Beszel source reads OK.
+func TestExpiredTokenKeepsEveryBeszelHalf(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{t: t0}
+	b, k := filled()
+	s := newStore(b, k, c, Options{})
+	s.PollOnce(ctx)
+	before := s.Current()
+
+	b.set(func(f *fakeBeszel) { f.systems, f.stats, f.containers, f.events = nil, nil, nil, nil })
+	c.Set(t0.Add(time.Minute))
+	s.PollOnce(ctx)
+	snap := s.Current()
+	if !reflect.DeepEqual(snap.Systems, before.Systems) {
+		t.Errorf("Systems = %+v, want the last %+v", snap.Systems, before.Systems)
+	}
+	if !reflect.DeepEqual(snap.CPU24, before.CPU24) {
+		t.Errorf("CPU24 = %+v, want the last %+v", snap.CPU24, before.CPU24)
+	}
+	if !reflect.DeepEqual(snap.Containers, before.Containers) {
+		t.Errorf("Containers = %+v, want the last %+v", snap.Containers, before.Containers)
+	}
+	if !reflect.DeepEqual(snap.Alerts, before.Alerts) {
+		t.Errorf("Alerts = %+v, want the last %+v", snap.Alerts, before.Alerts)
+	}
+	for _, name := range []string{"beszel", "beszel-stats", "beszel-alerts"} {
+		if src := snap.Sources[name]; src.OK || src.Err == "" || !src.At.Equal(t0) {
+			t.Errorf("Sources[%q] = %+v, want not OK with an error, At %v", name, src, t0)
+		}
+	}
+}
+
+func TestPageOnlyGroupMonitorRaisesNoAlert(t *testing.T) {
+	b, k := filled()
+	k.set(func(f *fakeKuma) {
+		f.pages["home"].Groups[0].Monitors = append(f.pages["home"].Groups[0].Monitors, kuma.Monitor{ID: 2, Name: "web", Type: "group"})
+		f.beats["home"].ByMonitor[2] = []kuma.Beat{{Status: 0, Time: t0.Add(-5 * time.Minute)}}
+	})
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	s.pollKuma(context.Background())
+	want := []AlertItem{{At: t0.Add(-2 * time.Hour), Source: "kuma", Subject: "alpha", Text: "down", Resolved: true}}
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("Kuma alerts = %+v, want only monitor 1's %+v", got, want)
 	}
 }

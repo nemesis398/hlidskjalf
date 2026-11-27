@@ -934,7 +934,7 @@
    "Type": "push",
    "Status": 1,
    "Last": "2026-11-14T04:41:00Z",
-   "Uptime24": 99.0,
+   "Uptime24": 0.99,
    "ResponseMS": 0,
    "Recent": [
     {
@@ -1126,7 +1126,7 @@
    "Type": "push",
    "Status": 1,
    "Last": "2026-11-14T04:40:00Z",
-   "Uptime24": 99.0,
+   "Uptime24": 0.99,
    "ResponseMS": 0,
    "Recent": [
     {
@@ -1318,7 +1318,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 61.0,
    "Recent": [
     {
@@ -1510,7 +1510,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 68.0,
    "Recent": [
     {
@@ -1702,7 +1702,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 75.0,
    "Recent": [
     {
@@ -1894,7 +1894,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 82.0,
    "Recent": [
     {
@@ -2086,7 +2086,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 89.0,
    "Recent": [
     {
@@ -2278,7 +2278,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 96.0,
    "Recent": [
     {
@@ -2470,7 +2470,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 103.0,
    "Recent": [
     {
@@ -2662,7 +2662,7 @@
    "Type": "http",
    "Status": 1,
    "Last": "2026-11-14T06:42:00Z",
-   "Uptime24": 99.9,
+   "Uptime24": 0.999,
    "ResponseMS": 110.0,
    "Recent": [
     {

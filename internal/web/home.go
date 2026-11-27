@@ -148,8 +148,9 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 	}
 
 	// The hosts the tools do not cover need you too. Without an inventory
-	// every system would be an orphan, so nothing is compared.
-	if len(s.inv.Hosts) > 0 {
+	// every system would be an orphan, so nothing is compared; before Beszel
+	// and Kuma have answered once, every host would read missing.
+	if len(s.inv.Hosts) > 0 && !snap.Sources["beszel"].At.IsZero() && !snap.Sources["kuma"].At.IsZero() {
 		v.needs += coverage.NeedsYou(coverage.Build(s.inv, snap.Systems, snap.Monitors, now))
 	}
 	return v
@@ -250,10 +251,13 @@ func serviceRow(name string, m *state.MonitorState, kuma state.Source, now time.
 		for i, b := range recent {
 			sv.Beats[pad+i] = beatClass(b.Status)
 		}
-		sv.Uptime = strconv.FormatFloat(m.Uptime24, 'f', 1, 64) + "%"
-		if m.Type == "push" {
+		sv.Uptime = pct(100*m.Uptime24) + "%" // state keeps Kuma's 0..1 ratio
+		switch {
+		case m.Type == "push":
 			sv.MS = "push"
-		} else {
+		case m.ResponseMS < 0:
+			sv.MS = "·" // unknown
+		default:
 			sv.MS = strconv.FormatFloat(m.ResponseMS, 'f', 0, 64) + " ms"
 		}
 	}

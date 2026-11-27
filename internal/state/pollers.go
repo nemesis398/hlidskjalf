@@ -3,6 +3,7 @@ package state
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -18,6 +19,14 @@ const (
 	maxCPUPoints = 72 // 24 h of 20m records
 	maxRecent    = 30
 	tokenWarn    = 30 * day
+)
+
+// An expired Beszel token answers 200 with no items on every collection, so
+// an empty answer while systems are known is a failure, and so is any alert
+// answer while the systems poll is failing.
+var (
+	errEmptyAnswer = errors.New("beszel: empty answer while systems are known")
+	errBeszelDown  = errors.New("beszel: systems poll not OK")
 )
 
 type poller struct {
@@ -96,6 +105,9 @@ func (s *Store) pollSystems(ctx context.Context) {
 			next.Systems = slices.Clone(systems)
 			next.Sources[srcBeszel] = okAt(now)
 		}
+		if contErr == nil && len(records) == 0 && len(next.Systems) > 0 {
+			contErr = errEmptyAnswer
+		}
 		if contErr != nil {
 			next.containers = failed(next.containers, contErr)
 		} else {
@@ -150,6 +162,9 @@ func (s *Store) pollStats(ctx context.Context) {
 		cpu = cpuSeries(records, since)
 	}
 	s.publish(func(next *Snapshot) {
+		if err == nil && len(records) == 0 && len(next.Systems) > 0 {
+			err = errEmptyAnswer
+		}
 		if err != nil {
 			next.stats = failed(next.stats, err)
 			return
@@ -197,6 +212,9 @@ func (s *Store) pollAlerts(ctx context.Context) {
 		}
 	}
 	s.publish(func(next *Snapshot) {
+		if err == nil && !next.Sources[srcBeszel].OK {
+			err = errBeszelDown
+		}
 		if err != nil {
 			next.Sources[srcAlerts] = failed(next.Sources[srcAlerts], err)
 			return
@@ -391,6 +409,7 @@ func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beat
 	slices.Sort(ids)
 	answer := kumaAnswer{lastUp: make(map[int]time.Time)}
 	for _, id := range ids {
+		// Both loops above that fill isGroup must finish before it is read here.
 		if isGroup[id] {
 			continue
 		}
