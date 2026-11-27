@@ -591,3 +591,179 @@ func TestCurrentNeverNil(t *testing.T) {
 		t.Error("Fake(...).Current() is not the given snapshot")
 	}
 }
+
+func TestBeszelStatsAgeIsTheOlderHalf(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{t: t0}
+	b, k := filled()
+	s := newStore(b, k, c, Options{})
+
+	s.pollSystems(ctx) // only the container half has succeeded
+	if src := s.Current().Sources["beszel-stats"]; src.OK || !src.At.IsZero() {
+		t.Errorf(`one half never polled: Sources["beszel-stats"] = %+v, want not OK, At zero`, src)
+	}
+
+	s.pollStats(ctx)
+	c.Set(t0.Add(3 * time.Hour))
+	s.pollSystems(ctx) // containers fresh, CPU24 3 h old
+	if src := s.Current().Sources["beszel-stats"]; !src.OK || !src.At.Equal(t0) {
+		t.Errorf(`Sources["beszel-stats"] = %+v, want OK at the older half's %v`, src, t0)
+	}
+}
+
+func TestOneBeszelCallFailingLeavesSystemsFresh(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fail   func(f *fakeBeszel)
+		source string
+	}{
+		{"containers", func(f *fakeBeszel) { f.containersErr = errBoom }, "beszel-stats"},
+		{"20m stats", func(f *fakeBeszel) { f.statsErr = errBoom }, "beszel-stats"},
+		{"alerts", func(f *fakeBeszel) { f.eventsErr = errBoom }, "beszel-alerts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			c := &clock{t: t0}
+			b, k := filled()
+			s := newStore(b, k, c, Options{})
+			s.PollOnce(ctx)
+
+			b.set(func(f *fakeBeszel) {
+				f.systems = []beszel.System{{ID: "s1", Name: "alpha-2"}}
+				tc.fail(f)
+			})
+			later := t0.Add(time.Minute)
+			c.Set(later)
+			s.PollOnce(ctx)
+			snap := s.Current()
+			if src := snap.Sources["beszel"]; !src.OK || src.Err != "" || !src.At.Equal(later) {
+				t.Errorf(`Sources["beszel"] = %+v, want OK at %v`, src, later)
+			}
+			if len(snap.Systems) != 1 || snap.Systems[0].Name != "alpha-2" {
+				t.Errorf("Systems = %+v, want the fresh answer", snap.Systems)
+			}
+			if src := snap.Sources[tc.source]; src.OK || src.Err == "" || !src.At.Equal(t0) {
+				t.Errorf("Sources[%q] = %+v, want not OK with an error, At %v", tc.source, src, t0)
+			}
+		})
+	}
+}
+
+// kumaOnly returns the Kuma alerts of snap.
+func kumaOnly(snap *Snapshot) []AlertItem {
+	var out []AlertItem
+	for _, a := range snap.Alerts {
+		if a.Source == "kuma" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func setBeats(k *fakeKuma, beats map[int][]kuma.Beat) {
+	k.set(func(f *fakeKuma) { f.beats = map[string]kuma.Beats{"home": {ByMonitor: beats}} })
+}
+
+func TestOutageIsOneAlert(t *testing.T) {
+	b, k := filled()
+	var beats []kuma.Beat
+	beats = append(beats, kuma.Beat{Status: 1, Time: t0.Add(-60 * time.Minute)})
+	for i := range 10 {
+		msg := "refused"
+		if i == 0 {
+			msg = "timeout"
+		}
+		beats = append(beats, kuma.Beat{Status: 0, Time: t0.Add(time.Duration(i-59) * time.Minute), Msg: msg})
+	}
+	beats = append(beats,
+		kuma.Beat{Status: 1, Time: t0.Add(-49 * time.Minute)},
+		kuma.Beat{Status: 0, Time: t0.Add(-10 * time.Minute)},
+		kuma.Beat{Status: 0, Time: t0.Add(-9 * time.Minute)},
+	)
+	setBeats(k, map[int][]kuma.Beat{1: beats})
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	s.pollKuma(context.Background())
+	want := []AlertItem{
+		{At: t0.Add(-10 * time.Minute), Source: "kuma", Subject: "alpha", Text: "down"},
+		{At: t0.Add(-59 * time.Minute), Source: "kuma", Subject: "alpha", Text: "timeout", Resolved: true},
+	}
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("Kuma alerts =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestGroupMonitorRaisesNoAlert(t *testing.T) {
+	b, k := filled()
+	k.set(func(f *fakeKuma) {
+		f.metrics = append(f.metrics, kuma.MonitorMetric{ID: 2, Name: "web", Type: "group", Status: 0})
+		f.beats["home"].ByMonitor[2] = []kuma.Beat{{Status: 0, Time: t0.Add(-5 * time.Minute)}}
+	})
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	s.pollKuma(context.Background())
+	want := []AlertItem{{At: t0.Add(-2 * time.Hour), Source: "kuma", Subject: "alpha", Text: "down", Resolved: true}}
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("Kuma alerts = %+v, want only monitor 1's %+v", got, want)
+	}
+}
+
+func TestKumaAlertIsKeptFor24h(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{t: t0}
+	b, k := filled() // monitor 1: down at -2 h, up at -1 h
+	s := newStore(b, k, c, Options{})
+	s.pollKuma(ctx)
+	want := []AlertItem{{At: t0.Add(-2 * time.Hour), Source: "kuma", Subject: "alpha", Text: "down", Resolved: true}}
+	first := s.Current()
+
+	// The heartbeat route no longer holds the outage's beats.
+	c.Set(t0.Add(time.Hour))
+	setBeats(k, map[int][]kuma.Beat{1: {{Status: 1, Time: t0.Add(59 * time.Minute)}}})
+	s.pollKuma(ctx)
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("after the beats are gone: Kuma alerts = %+v, want %+v", got, want)
+	}
+	if got := kumaOnly(first); !reflect.DeepEqual(got, want) {
+		t.Errorf("the published snapshot was mutated: %+v", got)
+	}
+
+	c.Set(t0.Add(22*time.Hour - time.Minute))
+	s.pollKuma(ctx)
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("just under 24 h: Kuma alerts = %+v, want %+v", got, want)
+	}
+
+	c.Set(t0.Add(22*time.Hour + time.Minute))
+	s.pollKuma(ctx)
+	if got := kumaOnly(s.Current()); len(got) != 0 {
+		t.Errorf("past 24 h: Kuma alerts = %+v, want none", got)
+	}
+}
+
+func TestOngoingOutageStaysOneAlert(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{t: t0}
+	b, k := filled()
+	down := func(d time.Duration) kuma.Beat { return kuma.Beat{Status: 0, Time: t0.Add(d)} }
+	setBeats(k, map[int][]kuma.Beat{1: {down(-3 * time.Minute), down(-2 * time.Minute), down(-time.Minute)}})
+	s := newStore(b, k, c, Options{})
+	s.pollKuma(ctx)
+
+	// The window slides: the outage's first beats are gone, it goes on.
+	c.Set(t0.Add(2 * time.Minute))
+	setBeats(k, map[int][]kuma.Beat{1: {down(-time.Minute), down(0), down(time.Minute)}})
+	s.pollKuma(ctx)
+	want := []AlertItem{{At: t0.Add(-3 * time.Minute), Source: "kuma", Subject: "alpha", Text: "down"}}
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("ongoing: Kuma alerts = %+v, want %+v", got, want)
+	}
+
+	c.Set(t0.Add(3 * time.Minute))
+	setBeats(k, map[int][]kuma.Beat{1: {down(time.Minute), {Status: 1, Time: t0.Add(2 * time.Minute)}}})
+	s.pollKuma(ctx)
+	want[0].Resolved = true
+	if got := kumaOnly(s.Current()); !reflect.DeepEqual(got, want) {
+		t.Errorf("resolved: Kuma alerts = %+v, want %+v", got, want)
+	}
+}

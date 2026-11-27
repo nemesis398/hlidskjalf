@@ -218,10 +218,11 @@ func (s *Store) pollKuma(ctx context.Context) {
 		return
 	}
 
+	since := now.Add(-day)
 	var monitors []MonitorState
-	var alerts []AlertItem
+	var fresh kumaAnswer
 	if err == nil {
-		monitors, alerts = joinKuma(metrics, pages, beats, now.Add(-day))
+		monitors, fresh = joinKuma(metrics, pages, beats, since)
 	}
 	s.publish(func(next *Snapshot) {
 		if err != nil {
@@ -229,7 +230,7 @@ func (s *Store) pollKuma(ctx context.Context) {
 			return
 		}
 		next.Monitors = monitors
-		next.kumaAlerts = alerts
+		next.kumaAlerts = keepKumaAlerts(next.kumaAlerts, fresh, since)
 		next.Sources[srcKuma] = okAt(now)
 	})
 	if err != nil {
@@ -259,9 +260,23 @@ func (s *Store) fetchKuma(ctx context.Context) ([]kuma.MonitorMetric, []kuma.Pag
 	return metrics, pages, beats, nil
 }
 
+// kumaAlert is one Kuma outage: its monitor and the alert of its first down
+// beat. Monitor and item.At are its key.
+type kumaAlert struct {
+	monitor int
+	item    AlertItem
+	open    bool // no beat before it in the answer is up: the outage may have begun earlier
+}
+
+// kumaAnswer is what one heartbeat answer says about outages.
+type kumaAnswer struct {
+	alerts []kumaAlert
+	lastUp map[int]time.Time // monitor ID: its newest up beat in the answer
+}
+
 // joinKuma joins the metrics to the status pages by monitor ID and collects
-// the down beats since since as alerts. pages and beats are in slug order.
-func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beats, since time.Time) ([]MonitorState, []AlertItem) {
+// the outages since since. pages and beats are in slug order.
+func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beats, since time.Time) ([]MonitorState, kumaAnswer) {
 	groupOf := make(map[int]string)  // monitor ID: its first group
 	pageName := make(map[int]string) // monitor ID: its name on that page
 	rank := make(map[string]int)     // group name: first position
@@ -297,10 +312,12 @@ func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beat
 	}
 
 	names := make(map[int]string, len(metrics))
+	isGroup := make(map[int]bool)
 	monitors := make([]MonitorState, 0, len(metrics))
 	for _, m := range metrics {
 		names[m.ID] = m.Name
 		if m.Type == "group" {
+			isGroup[m.ID] = true
 			continue
 		}
 		ms := MonitorState{
@@ -341,28 +358,88 @@ func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beat
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var alerts []AlertItem
+	answer := kumaAnswer{lastUp: make(map[int]time.Time)}
 	for _, id := range ids {
+		if isGroup[id] {
+			continue
+		}
 		subject := cmp.Or(names[id], pageName[id], fmt.Sprintf("monitor %d", id))
 		all := beatsOf[id]
-		upLater := false
-		for i := len(all) - 1; i >= 0; i-- {
-			beat := all[i]
+		for _, beat := range all {
 			if beat.Status == 1 {
-				upLater = true
-				continue
+				answer.lastUp[id] = beat.Time
 			}
-			if beat.Status != 0 || beat.Time.Before(since) {
-				continue
+		}
+		first := slices.IndexFunc(all, func(b kuma.Beat) bool { return !b.Time.Before(since) })
+		if first < 0 {
+			continue
+		}
+		open := !slices.ContainsFunc(all[:first], func(b kuma.Beat) bool { return b.Status != 0 })
+		mine := len(answer.alerts)
+		for i := first; i < len(all); i++ {
+			beat := all[i]
+			switch {
+			case beat.Status == 0 && (i == first || all[i-1].Status != 0):
+				answer.alerts = append(answer.alerts, kumaAlert{
+					monitor: id,
+					open:    open && i == first,
+					item: AlertItem{
+						At:      beat.Time,
+						Source:  "kuma",
+						Subject: subject,
+						Text:    cmp.Or(beat.Msg, "down"),
+					},
+				})
+			case beat.Status == 1:
+				for j := mine; j < len(answer.alerts); j++ {
+					answer.alerts[j].item.Resolved = true
+				}
 			}
-			alerts = append(alerts, AlertItem{
-				At:       beat.Time,
-				Source:   "kuma",
-				Subject:  subject,
-				Text:     cmp.Or(beat.Msg, "down"),
-				Resolved: upLater,
-			})
 		}
 	}
-	return monitors, alerts
+	return monitors, answer
+}
+
+// keepKumaAlerts returns a new list of the kept alerts since since with the
+// fresh answer merged in. A fresh alert with the key of a kept one, or an open
+// one that continues the newest kept alert of its monitor before it, is that
+// kept alert. A kept alert turns Resolved when its monitor has an up beat
+// after it, and never turns back.
+func keepKumaAlerts(kept []kumaAlert, fresh kumaAnswer, since time.Time) []kumaAlert {
+	out := make([]kumaAlert, 0, len(kept)+len(fresh.alerts))
+	for _, a := range kept {
+		if a.item.At.Before(since) {
+			continue
+		}
+		if up, ok := fresh.lastUp[a.monitor]; ok && up.After(a.item.At) {
+			a.item.Resolved = true
+		}
+		out = append(out, a)
+	}
+	nKept := len(out)
+	for _, f := range fresh.alerts {
+		match := -1
+		for i, a := range out[:nKept] {
+			if a.monitor != f.monitor {
+				continue
+			}
+			if a.item.At.Equal(f.item.At) {
+				match = i
+				break
+			}
+			if f.open && a.item.At.Before(f.item.At) && (match < 0 || a.item.At.After(out[match].item.At)) {
+				match = i
+			}
+		}
+		switch {
+		case match >= 0:
+			out[match].item.Resolved = out[match].item.Resolved || f.item.Resolved
+		case !f.item.At.Before(since):
+			out = append(out, f)
+		}
+	}
+	slices.SortStableFunc(out, func(x, y kumaAlert) int {
+		return cmp.Or(y.item.At.Compare(x.item.At), cmp.Compare(x.monitor, y.monitor))
+	})
+	return out
 }

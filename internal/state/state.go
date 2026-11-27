@@ -60,7 +60,7 @@ type Snapshot struct {
 
 	// Each poller owns its half; publish derives Alerts and
 	// Sources["beszel-stats"] from them.
-	kumaAlerts   []AlertItem
+	kumaAlerts   []kumaAlert // every Kuma outage seen in the last 24 h
 	beszelEvents []beszel.AlertEvent
 	stats        Source // the 20m stats half of beszel-stats
 	containers   Source // the 1m container half of beszel-stats
@@ -173,7 +173,7 @@ func (s *Store) publish(change func(next *Snapshot)) {
 	next.Sources = maps.Clone(next.Sources)
 	change(&next)
 	next.Sources[srcStats] = joinSources(next.stats, next.containers)
-	next.Alerts = mergeAlerts(next.kumaAlerts, beszelAlerts(next.beszelEvents, next.Systems))
+	next.Alerts = mergeAlerts(kumaItems(next.kumaAlerts), beszelAlerts(next.beszelEvents, next.Systems))
 	next.At = s.o.Now()
 	s.cur.Store(&next)
 }
@@ -188,11 +188,15 @@ func failed(prev Source, err error) Source {
 	return Source{At: prev.At, Err: err.Error()}
 }
 
-// joinSources is OK when both halves are, and At is the later success.
+// joinSources is OK when both halves are, and At is the older of their last
+// successes, zero while either half has never succeeded.
 func joinSources(a, b Source) Source {
-	out := Source{OK: a.OK && b.OK, At: a.At}
-	if b.At.After(out.At) {
-		out.At = b.At
+	out := Source{OK: a.OK && b.OK}
+	if !a.At.IsZero() && !b.At.IsZero() {
+		out.At = a.At
+		if b.At.Before(out.At) {
+			out.At = b.At
+		}
 	}
 	var errs []string
 	for _, e := range []string{a.Err, b.Err} {
@@ -223,6 +227,15 @@ func beszelAlerts(events []beszel.AlertEvent, systems []beszel.System) []AlertIt
 			Text:     e.Name + " " + strconv.FormatFloat(e.Value, 'f', -1, 64),
 			Resolved: e.Resolved != nil,
 		})
+	}
+	return out
+}
+
+// kumaItems returns the alerts of kept.
+func kumaItems(kept []kumaAlert) []AlertItem {
+	out := make([]AlertItem, 0, len(kept))
+	for _, a := range kept {
+		out = append(out, a.item)
 	}
 	return out
 }
