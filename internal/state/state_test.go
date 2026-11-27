@@ -917,3 +917,15 @@ func TestPageOnlyGroupMonitorRaisesNoAlert(t *testing.T) {
 		t.Errorf("Kuma alerts = %+v, want only monitor 1's %+v", got, want)
 	}
 }
+
+func TestBeszelWithoutContainersIsNoAlarm(t *testing.T) {
+	ctx := context.Background()
+	b, k := filled()
+	b.set(func(f *fakeBeszel) { f.containers = nil })
+	s := newStore(b, k, &clock{t: t0}, Options{})
+	s.PollOnce(ctx)
+	s.PollOnce(ctx)
+	if src := s.Current().Sources["beszel-stats"]; !src.OK {
+		t.Errorf("Sources[beszel-stats] = %+v: a Beszel that never had containers is not a failure", src)
+	}
+}

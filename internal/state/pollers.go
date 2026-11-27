@@ -105,7 +105,9 @@ func (s *Store) pollSystems(ctx context.Context) {
 			next.Systems = slices.Clone(systems)
 			next.Sources[srcBeszel] = okAt(now)
 		}
-		if contErr == nil && len(records) == 0 && len(next.Systems) > 0 {
+		// Empty is a failure only where there was something before: an expired
+		// token answers 200 with nothing, a Beszel without containers always does.
+		if contErr == nil && len(records) == 0 && len(next.Systems) > 0 && len(next.Containers) > 0 {
 			contErr = errEmptyAnswer
 		}
 		if contErr != nil {
@@ -162,7 +164,7 @@ func (s *Store) pollStats(ctx context.Context) {
 		cpu = cpuSeries(records, since)
 	}
 	s.publish(func(next *Snapshot) {
-		if err == nil && len(records) == 0 && len(next.Systems) > 0 {
+		if err == nil && len(records) == 0 && len(next.Systems) > 0 && len(next.CPU24) > 0 {
 			err = errEmptyAnswer
 		}
 		if err != nil {
