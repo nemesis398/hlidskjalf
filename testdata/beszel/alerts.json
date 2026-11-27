@@ -1,0 +1,83 @@
+{
+  "items": [
+    {
+      "collectionId": "pbc_alerts00001",
+      "collectionName": "alerts",
+      "created": "2026-11-20 08:00:00.000Z",
+      "id": "a00000000000001",
+      "min": 10,
+      "name": "Disk",
+      "pending_since": "",
+      "state": null,
+      "system": "alpha0000000001",
+      "triggered": false,
+      "updated": "2026-11-27 09:49:58.791Z",
+      "user": "user00000000001",
+      "value": 85
+    },
+    {
+      "collectionId": "pbc_alerts00001",
+      "collectionName": "alerts",
+      "created": "2026-11-20 08:00:00.000Z",
+      "id": "a00000000000002",
+      "min": 15,
+      "name": "Memory",
+      "pending_since": "",
+      "state": null,
+      "system": "alpha0000000001",
+      "triggered": false,
+      "updated": "2026-11-27 09:49:58.791Z",
+      "user": "user00000000001",
+      "value": 90
+    },
+    {
+      "collectionId": "pbc_alerts00001",
+      "collectionName": "alerts",
+      "created": "2026-11-20 08:00:00.000Z",
+      "id": "a00000000000003",
+      "min": 10,
+      "name": "Temperature",
+      "pending_since": "",
+      "state": null,
+      "system": "beta00000000002",
+      "triggered": false,
+      "updated": "2026-11-27 09:49:58.791Z",
+      "user": "user00000000001",
+      "value": 85
+    },
+    {
+      "collectionId": "pbc_alerts00001",
+      "collectionName": "alerts",
+      "created": "2026-11-20 08:00:00.000Z",
+      "id": "a00000000000004",
+      "min": 0,
+      "name": "NetworkMonitorLoss",
+      "pending_since": "",
+      "state": null,
+      "system": "gamma0000000003",
+      "triggered": false,
+      "updated": "2026-11-27 09:49:58.791Z",
+      "user": "user00000000001",
+      "value": 5
+    },
+    {
+      "collectionId": "pbc_alerts00001",
+      "collectionName": "alerts",
+      "created": "2026-11-20 08:00:00.000Z",
+      "id": "a00000000000005",
+      "min": 10,
+      "name": "Disk",
+      "pending_since": "",
+      "state": null,
+      "system": "beta00000000002",
+      "triggered": true,
+      "updated": "2026-11-27 09:49:58.791Z",
+      "user": "user00000000001",
+      "value": 85
+    }
+  ],
+  "page": 1,
+  "perPage": 500,
+  "totalItems": 5,
+  "totalPages": 1
+}

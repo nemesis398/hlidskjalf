@@ -1,0 +1,47 @@
+{
+  "items": [
+    {
+      "alert_id": "a00000000000001",
+      "collectionId": "pbc_alhist00001",
+      "collectionName": "alerts_history",
+      "created": "2026-11-27 09:48:58.806Z",
+      "id": "h00000000000001",
+      "monitor_name": "",
+      "name": "Disk",
+      "resolved": "2026-11-27 09:49:58.791Z",
+      "system": "alpha0000000001",
+      "user": "user00000000001",
+      "value": 1
+    },
+    {
+      "alert_id": "a00000000000005",
+      "collectionId": "pbc_alhist00001",
+      "collectionName": "alerts_history",
+      "created": "2026-11-27 10:05:00.000Z",
+      "id": "h00000000000002",
+      "monitor_name": "",
+      "name": "Disk",
+      "resolved": "",
+      "system": "beta00000000002",
+      "user": "user00000000001",
+      "value": 91
+    },
+    {
+      "alert_id": "a00000000000004",
+      "collectionId": "pbc_alhist00001",
+      "collectionName": "alerts_history",
+      "created": "2026-11-26 22:10:00.120Z",
+      "id": "h00000000000003",
+      "monitor_name": "example-router",
+      "name": "NetworkMonitorLoss",
+      "resolved": "2026-11-26 22:14:00.540Z",
+      "system": "gamma0000000003",
+      "user": "user00000000001",
+      "value": 0
+    }
+  ],
+  "page": 1,
+  "perPage": 500,
+  "totalItems": 3,
+  "totalPages": 1
+}

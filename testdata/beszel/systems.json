@@ -1,0 +1,133 @@
+{
+  "items": [
+    {
+      "collectionId": "2hz5ncl8tizk5nx",
+      "collectionName": "systems",
+      "created": "2026-09-23 09:26:20.826Z",
+      "host": "192.0.2.1",
+      "id": "alpha0000000001",
+      "info": {
+        "t": 16,
+        "u": 30070,
+        "cpu": 13.1,
+        "mp": 30.38,
+        "dp": 27.95,
+        "v": "0.21.1",
+        "dt": 63.5,
+        "bb": 4513,
+        "la": [
+          3.1,
+          2.54,
+          1.46
+        ],
+        "ct": 2,
+        "sv": [
+          81,
+          0
+        ],
+        "bat": [
+          78,
+          5
+        ],
+        "pu": [
+          0,
+          0
+        ],
+        "wf": {
+          "wlp4s0": {
+            "s": "example-ssid"
+          }
+        },
+        "jl": true,
+        "g": 7.5
+      },
+      "name": "alpha",
+      "port": "45876",
+      "status": "up",
+      "updated": "2026-11-27 16:34:51.255Z",
+      "users": [
+        "user00000000001"
+      ]
+    },
+    {
+      "collectionId": "2hz5ncl8tizk5nx",
+      "collectionName": "systems",
+      "created": "2026-09-23 09:23:15.564Z",
+      "host": "192.0.2.2",
+      "id": "beta00000000002",
+      "info": {
+        "t": 4,
+        "u": 972861,
+        "cpu": 1.61,
+        "mp": 37.14,
+        "dp": 46.43,
+        "v": "0.21.1",
+        "bb": 3747,
+        "la": [
+          0.1,
+          0.09,
+          0.08
+        ],
+        "ct": 2,
+        "sv": [
+          40,
+          0
+        ],
+        "pu": [
+          5,
+          0
+        ]
+      },
+      "name": "beta",
+      "port": "45876",
+      "status": "up",
+      "updated": "2026-11-27 16:34:41.679Z",
+      "users": [
+        "user00000000001"
+      ]
+    },
+    {
+      "collectionId": "2hz5ncl8tizk5nx",
+      "collectionName": "systems",
+      "created": "2026-09-23 09:21:46.570Z",
+      "host": "192.0.2.3",
+      "id": "gamma0000000003",
+      "info": {
+        "t": 2,
+        "u": 1709207,
+        "cpu": 0.13,
+        "mp": 8.69,
+        "dp": 24.34,
+        "v": "0.21.1",
+        "dt": 41,
+        "bb": 417,
+        "la": [
+          0.5,
+          0.44,
+          0.39
+        ],
+        "ct": 2,
+        "sv": [
+          26,
+          0
+        ],
+        "pu": [
+          0,
+          0
+        ],
+        "g": 0
+      },
+      "name": "gamma",
+      "port": "45876",
+      "status": "up",
+      "updated": "2026-11-27 16:34:41.393Z",
+      "users": [
+        "user00000000001"
+      ]
+    }
+  ],
+  "page": 1,
+  "perPage": 500,
+  "totalItems": 3,
+  "totalPages": 1
+}
