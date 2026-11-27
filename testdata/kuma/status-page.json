@@ -1,0 +1,95 @@
+{
+  "config": {
+    "slug": "homelab",
+    "title": "Example",
+    "description": null,
+    "icon": "/icon.svg",
+    "autoRefreshInterval": 300,
+    "theme": "dark",
+    "published": true,
+    "showTags": false,
+    "customCSS": "",
+    "footerText": null,
+    "showPoweredBy": false,
+    "analyticsId": null,
+    "analyticsScriptUrl": null,
+    "analyticsType": null,
+    "showCertificateExpiry": false,
+    "showOnlyLastHeartbeat": false,
+    "rssTitle": null
+  },
+  "incidents": [],
+  "maintenanceList": [],
+  "publicGroupList": [
+    {
+      "id": 1,
+      "name": "Hosts",
+      "weight": 1,
+      "monitorList": [
+        {
+          "id": 1,
+          "name": "alpha",
+          "sendUrl": 0,
+          "type": "push"
+        },
+        {
+          "id": 5,
+          "name": "beta",
+          "sendUrl": 0,
+          "type": "push"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "alpha guests",
+      "weight": 2,
+      "monitorList": [
+        {
+          "id": 10,
+          "name": "gamma (101)",
+          "sendUrl": 0,
+          "type": "push"
+        },
+        {
+          "id": 11,
+          "name": "delta (102)",
+          "sendUrl": 0,
+          "type": "push"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "External",
+      "weight": 3,
+      "monitorList": [
+        {
+          "id": 21,
+          "name": "example-site",
+          "sendUrl": 0,
+          "type": "keyword"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Backups",
+      "weight": 4,
+      "monitorList": [
+        {
+          "id": 28,
+          "name": "alpha-backup",
+          "sendUrl": 0,
+          "type": "push"
+        },
+        {
+          "id": 30,
+          "name": "beta-backup",
+          "sendUrl": 0,
+          "type": "push"
+        }
+      ]
+    }
+  ]
+}
