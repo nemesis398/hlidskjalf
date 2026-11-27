@@ -1,0 +1,64 @@
+# Example configuration of the hub. Copy it, fill in your own values and keep
+# it outside this repository: it names the machines of your estate.
+#
+# Secrets are never stored here. Each secret is read from the environment
+# variable named by the matching *_env key.
+
+# Address the hub listens on, host:port.
+listen: ":8080"
+
+# Public base URL of the hub, used in links and callbacks.
+public_url: "https://hub.example.org"
+
+# Timezone for dates and charts. Defaults to Europe/Berlin when left empty.
+timezone: "Europe/Berlin"
+
+# Logins allowed to use the hub. At least one is required.
+allowed_users:
+  - "alice"
+
+# The Beszel hub that holds the systems and their history.
+beszel:
+  # Base URL of the Beszel hub.
+  url: "https://beszel.example.org"
+  # Environment variable holding the Beszel API token.
+  token_env: "HUB_BESZEL_TOKEN"
+
+# The Kuma hub that holds the status pages.
+kuma:
+  # Base URL of the Kuma hub.
+  url: "https://kuma.example.org"
+  # Environment variable holding the Kuma API key.
+  api_key_env: "HUB_KUMA_API_KEY"
+  # Status pages to read.
+  status_pages:
+    - "main"
+
+# Environment variable holding the shared secret of the edge helper.
+edge_secret_env: "HUB_EDGE_SECRET"
+
+# Path of the inventory file written by the inventory mode.
+inventory: "inventory.json"
+
+# Services that must be up for the hub to consider itself healthy.
+core_services:
+  - "alpha"
+  - "beta"
+  - "gamma"
+
+# Services that are marked as away when they are down.
+away_when_down:
+  - "alpha"
+
+# Directory holding the hub's data.
+data_dir: "/var/lib/hlidskjalf"
+
+# Clients allowed to talk to the hub.
+tokens:
+  # Name of the client, for the logs and for revoking it.
+  - client: "claude-code"
+    # Permission of the token: read, helper, wake, archive, bridge, survey or
+    # mc-stats.
+    scope: "read"
+    # SHA256 hash of the token's secret. The secret itself is never stored.
+    sha256: "3f0c9d1e7b5a4c2d8e6f0a1b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0d"
