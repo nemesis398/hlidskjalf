@@ -24,6 +24,7 @@ import (
 
 	"github.com/nemesis398/hlidskjalf/internal/beszel"
 	"github.com/nemesis398/hlidskjalf/internal/config"
+	"github.com/nemesis398/hlidskjalf/internal/inventory"
 	"github.com/nemesis398/hlidskjalf/internal/state"
 	assets "github.com/nemesis398/hlidskjalf/web"
 )
@@ -45,7 +46,7 @@ var icons = map[string]string{
 
 // tabs are the bar's six tabs, in order.
 var tabs = []struct{ Name, Href string }{
-	{"Home", "/"}, {"Machines", "/machines"}, {"Services", "/services"},
+	{"Home", "/"}, {"Machines", "/coverage"}, {"Services", "/services"},
 	{"Agents", "/agents"}, {"Config", "/config"}, {"Reports", "/reports"},
 }
 
@@ -59,6 +60,7 @@ type Server struct {
 	users  map[string]bool
 	away   map[string]bool
 	expiry time.Time // the Beszel token's expiry; zero when unknown
+	inv    inventory.Inventory
 
 	pages   map[string]*template.Template // by template file, each joined with layout.html
 	static  map[string]asset
@@ -77,11 +79,20 @@ var bufPool = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 // NewServer returns the hub's HTTP handler. Templates and static files are
 // read once, here, from web.FS. It reads the edge secret from the environment
 // variable cfg.EdgeSecretEnv.
-func NewServer(cfg config.Config, st *state.Store) http.Handler {
-	return newServer(cfg, st, time.Now)
+func NewServer(cfg config.Config, st *state.Store, opts ...Option) http.Handler {
+	return newServer(cfg, st, time.Now, opts...)
 }
 
-func newServer(cfg config.Config, st *state.Store, now func() time.Time) *Server {
+// Option configures a Server.
+type Option func(*Server)
+
+// WithInventory gives the server the inventory it compares the tools with.
+// Without it the server knows no hosts.
+func WithInventory(inv inventory.Inventory) Option {
+	return func(s *Server) { s.inv = inv }
+}
+
+func newServer(cfg config.Config, st *state.Store, now func() time.Time, opts ...Option) *Server {
 	loc, err := time.LoadLocation(cmp.Or(cfg.Timezone, "Europe/Berlin"))
 	if err != nil {
 		slog.Error("web: timezone unknown, using UTC", "timezone", cfg.Timezone, "err", err)
@@ -97,6 +108,9 @@ func newServer(cfg config.Config, st *state.Store, now func() time.Time) *Server
 		static:  loadStatic(),
 		timings: newTimings("/", "/status"),
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
 	if cfg.EdgeSecretEnv != "" {
 		s.secret = []byte(os.Getenv(cfg.EdgeSecretEnv))
 	}
@@ -106,7 +120,7 @@ func newServer(cfg config.Config, st *state.Store, now func() time.Time) *Server
 	if cfg.Beszel.TokenEnv != "" {
 		s.expiry, _ = beszel.TokenExpiry(os.Getenv(cfg.Beszel.TokenEnv))
 	}
-	s.pages = s.parsePages("home.html", "status.html")
+	s.pages = s.parsePages("home.html", "status.html", "coverage.html")
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +130,7 @@ func newServer(cfg config.Config, st *state.Store, now func() time.Time) *Server
 	mux.HandleFunc("GET /static/", s.serveStatic)
 	mux.Handle("GET /{$}", s.requireUser(http.HandlerFunc(s.serveHome)))
 	mux.Handle("GET /status", s.requireUser(http.HandlerFunc(s.serveStatus)))
+	mux.Handle("GET /coverage", s.requireUser(http.HandlerFunc(s.serveCoverage)))
 	mux.Handle("POST /ui/timing", s.requireUser(http.HandlerFunc(s.timings.serve)))
 	s.mux = mux
 	return s

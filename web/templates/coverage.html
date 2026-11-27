@@ -1,0 +1,9 @@
+{{define "title"}}Coverage{{end}}
+{{define "main"}}{{with .Main}}
+<div class="sec"><b>coverage</b><span>· inventory, beszel, kuma</span><span class="rule"></span></div>
+{{if .NoInventory}}<p class="stale">no inventory is loaded</p>{{else}}<table class="m cov">
+<tr><th class="w-name">host</th><th class="w-group">group</th><th class="w-node">node</th><th class="w-cell">beszel</th><th class="w-cell">kuma</th><th class="w-marks">marks</th></tr>
+{{range .Rows}}<tr{{if .Orphan}} class="orphan"{{end}}><td class="name w-name">{{.Key}}</td><td class="w-group">{{.Group}}</td><td class="w-node">{{.Node}}</td><td class="w-cell">{{if .Beszel.Missing}}<span class="missing">missing</span>{{else if .Beszel.Name}}<span class="cell-line">{{.Beszel.Name}} {{.Beszel.Status}}</span>{{end}}</td><td class="w-cell">{{range .Kuma}}<span class="cell-line"><span class="cell-name">{{.Name}}</span> <span class="cell-status">{{.Status}}</span>{{if .Missing}} <span class="missing">missing</span>{{else}} <span class="cell-age{{if .Stale}} stale{{end}}">{{.Age}}</span>{{end}}</span>
+{{end}}</td><td class="w-marks">{{range .Marks}}<span class="mark">{{.}}</span>{{end}}</td></tr>
+{{end}}</table>{{end}}
+{{end}}{{end}}

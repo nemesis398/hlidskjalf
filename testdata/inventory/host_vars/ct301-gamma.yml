@@ -1,0 +1,10 @@
+proxmox_node: beta
+external_monitors:
+  beszel_name: gm
+  kuma_names:
+    - "gm (301)"
+  other:
+    ignored: true
+extra:
+  nested:
+    map: value

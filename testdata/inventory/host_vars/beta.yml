@@ -1,0 +1,8 @@
+external_monitors:
+  beszel_name: beta
+  kuma_names:
+    - beta-borg
+    - beta-web
+notes:
+  - one
+  - two

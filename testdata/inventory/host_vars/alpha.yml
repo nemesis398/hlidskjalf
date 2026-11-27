@@ -1,0 +1,12 @@
+external_monitors:
+  beszel_name: alpha
+  kuma_names:
+    - alpha-restic
+  ignored_key: ignored
+tags:
+  - first
+  - second
+nested:
+  key: value
+  deeper:
+    x: 1

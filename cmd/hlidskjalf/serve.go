@@ -15,6 +15,7 @@ import (
 
 	"github.com/nemesis398/hlidskjalf/internal/beszel"
 	"github.com/nemesis398/hlidskjalf/internal/config"
+	"github.com/nemesis398/hlidskjalf/internal/inventory"
 	"github.com/nemesis398/hlidskjalf/internal/kuma"
 	"github.com/nemesis398/hlidskjalf/internal/state"
 	"github.com/nemesis398/hlidskjalf/internal/web"
@@ -35,6 +36,16 @@ func runServe(args []string) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "hlidskjalf serve:", err)
 		return 78
+	}
+
+	// The inventory is rendered ahead of time; the hub reads what that wrote.
+	var inv inventory.Inventory
+	if cfg.Inventory != "" {
+		inv, err = inventory.ReadRendered(cfg.Inventory)
+		if err != nil {
+			fmt.Fprintln(stderr, "hlidskjalf serve:", err)
+			return 78
+		}
 	}
 
 	// Every secret comes from the environment; an unset or empty one is a
@@ -71,7 +82,7 @@ func runServe(args []string) int {
 
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           web.NewServer(cfg, st),
+		Handler:           web.NewServer(cfg, st, web.WithInventory(inv)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

@@ -132,3 +132,21 @@ tr.down.stale td.name, tr.down.stale td.seen { color: var(--overlay0); }
 .s .dot.stale { background: var(--overlay0); }
 .s .sname.stale, .up.stale { color: var(--overlay0); }
 .beats.stale span:not(.n) { background: var(--overlay0); }
+
+/* Coverage: the inventory, Beszel and Kuma side by side. */
+.w-group { width: 14ch; }
+.w-node { width: 10ch; }
+.w-cell { width: 24ch; }
+.w-marks { width: 14ch; }
+td.w-cell { white-space: normal; }
+.cell-line { display: block; white-space: nowrap; }
+.cell-name { color: var(--subtext0); }
+.cell-status { color: var(--text); }
+.cell-age { color: var(--overlay1); font-size: 12px; }
+.cell-age.stale { color: var(--overlay0); }
+.missing { color: var(--peach); }
+tr.orphan td { color: var(--peach); }
+tr.orphan .cell-name, tr.orphan .cell-status { color: var(--peach); }
+.mark { color: var(--peach); }
+.mark + .mark::before { content: " · "; color: var(--overlay1); }
+

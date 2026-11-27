@@ -10,6 +10,7 @@ import (
 
 	"github.com/nemesis398/hlidskjalf/internal/beszel"
 	"github.com/nemesis398/hlidskjalf/internal/chart"
+	"github.com/nemesis398/hlidskjalf/internal/coverage"
 	"github.com/nemesis398/hlidskjalf/internal/state"
 )
 
@@ -144,6 +145,12 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 	for _, name := range []string{"beszel", "beszel-stats", "beszel-alerts", "kuma"} {
 		src := snap.Sources[name]
 		v.Sources = append(v.Sources, footSource{Name: name, Age: age(now, src.At), OK: src.OK})
+	}
+
+	// The hosts the tools do not cover need you too. Without an inventory
+	// every system would be an orphan, so nothing is compared.
+	if len(s.inv.Hosts) > 0 {
+		v.needs += coverage.NeedsYou(coverage.Build(s.inv, snap.Systems, snap.Monitors, now))
 	}
 	return v
 }
