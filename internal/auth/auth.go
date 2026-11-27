@@ -200,7 +200,7 @@ func NewToken(client, scope string) (secret string, tok config.Token, err error)
 		return "", config.Token{}, fmt.Errorf("auth: client %q must be lowercase letters, digits and hyphens", client)
 	}
 	if !config.ValidScope(scope) {
-		return "", config.Token{}, fmt.Errorf("auth: scope %q is not one of %s", scope, strings.Join(config.Scopes, ", "))
+		return "", config.Token{}, fmt.Errorf("auth: scope %q is not one of %s", scope, strings.Join(config.Scopes(), ", "))
 	}
 	b := make([]byte, tokenBytes)
 	if _, err := rand.Read(b); err != nil {

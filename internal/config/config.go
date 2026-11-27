@@ -14,13 +14,18 @@ import (
 // defaultTimezone is used when the file leaves the timezone empty.
 const defaultTimezone = "Europe/Berlin"
 
-// Scopes are the permissions a token may carry, in the order the docs list
+// scopes are the permissions a token may carry, in the order the docs list
 // them. Package auth checks routes against the same list.
-var Scopes = []string{"read", "helper", "wake", "archive", "bridge", "survey", "mc-stats"}
+var scopes = []string{"read", "helper", "wake", "archive", "bridge", "survey", "mc-stats"}
+
+// Scopes returns a copy of the permissions a token may carry.
+func Scopes() []string {
+	return append([]string(nil), scopes...)
+}
 
 // ValidScope reports whether s is one of Scopes.
 func ValidScope(s string) bool {
-	for _, k := range Scopes {
+	for _, k := range scopes {
 		if s == k {
 			return true
 		}
@@ -131,10 +136,15 @@ func (c *Config) validate() error {
 	if _, err := time.LoadLocation(c.Timezone); err != nil {
 		return fmt.Errorf("config: timezone %q: %w", c.Timezone, err)
 	}
+	seen := map[string]int{}
 	for i, tok := range c.Tokens {
 		if err := tok.validate(i); err != nil {
 			return err
 		}
+		if j, dup := seen[tok.SHA256]; dup {
+			return fmt.Errorf("config: tokens[%d].sha256 repeats tokens[%d].sha256", i, j)
+		}
+		seen[tok.SHA256] = i
 	}
 	return nil
 }

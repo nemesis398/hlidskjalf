@@ -253,3 +253,26 @@ func TestTokenHashMustBe64Hex(t *testing.T) {
 		})
 	}
 }
+
+func TestDuplicateTokenHashRejected(t *testing.T) {
+	cfg := validConfig()
+	first := cfg["tokens"].([]any)[0].(map[string]any)
+	cfg["tokens"] = append(cfg["tokens"].([]any), map[string]any{
+		"client": "openwebui", "scope": "read", "sha256": first["sha256"],
+	})
+	_, err := Load(writeConfig(t, cfg))
+	if err == nil {
+		t.Fatal("Load succeeded, want error for a hash listed twice")
+	}
+	if !strings.Contains(err.Error(), "tokens[1].sha256") {
+		t.Errorf("error %q does not name %q", err, "tokens[1].sha256")
+	}
+}
+
+func TestScopesIsACopy(t *testing.T) {
+	s := Scopes()
+	s[0] = "admin"
+	if ValidScope("admin") || !ValidScope("read") {
+		t.Fatal("changing the slice from Scopes changed the accepted scopes")
+	}
+}
