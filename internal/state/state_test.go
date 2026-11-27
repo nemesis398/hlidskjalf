@@ -767,3 +767,33 @@ func TestOngoingOutageStaysOneAlert(t *testing.T) {
 		t.Errorf("resolved: Kuma alerts = %+v, want %+v", got, want)
 	}
 }
+
+func TestOpenOutageAfterResolvedAlertIsNew(t *testing.T) {
+	t0 := time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC)
+	since := t0.Add(-time.Hour)
+	kept := []kumaAlert{{monitor: 7, item: AlertItem{At: t0, Source: "kuma", Subject: "alpha", Text: "down", Resolved: true}}}
+	// The up beat that ended the first outage has scrolled out of the answer.
+	fresh := kumaAnswer{alerts: []kumaAlert{{monitor: 7, open: true, item: AlertItem{At: t0.Add(2 * time.Hour), Source: "kuma", Subject: "alpha", Text: "down"}}}}
+	got := keepKumaAlerts(kept, fresh, since)
+	if len(got) != 2 {
+		t.Fatalf("got %d alerts, want 2: a new outage after a resolved one is its own alert", len(got))
+	}
+	if got[0].item.Resolved {
+		t.Error("the new outage reads resolved")
+	}
+}
+
+func TestOpenOutageEndingInTheAnswerJoinsItsAlert(t *testing.T) {
+	t0 := time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC)
+	since := t0.Add(-time.Hour)
+	kept := []kumaAlert{{monitor: 7, item: AlertItem{At: t0, Source: "kuma", Subject: "alpha", Text: "down"}}}
+	// The outage's first beats have scrolled out; it ends with an up beat in this answer.
+	fresh := kumaAnswer{
+		alerts: []kumaAlert{{monitor: 7, open: true, item: AlertItem{At: t0.Add(2 * time.Hour), Source: "kuma", Subject: "alpha", Text: "down", Resolved: true}}},
+		lastUp: map[int]time.Time{7: t0.Add(3 * time.Hour)},
+	}
+	got := keepKumaAlerts(kept, fresh, since)
+	if len(got) != 1 || !got[0].item.Resolved || !got[0].item.At.Equal(t0) {
+		t.Fatalf("got %+v, want the one kept alert, resolved", got)
+	}
+}

@@ -407,10 +407,15 @@ func joinKuma(metrics []kuma.MonitorMetric, pages []kuma.Page, beats []kuma.Beat
 // after it, and never turns back.
 func keepKumaAlerts(kept []kumaAlert, fresh kumaAnswer, since time.Time) []kumaAlert {
 	out := make([]kumaAlert, 0, len(kept)+len(fresh.alerts))
+	// wasResolved says which kept alerts were over before this answer: an open
+	// outage never continues one of those, even when the up beat that ended
+	// it has scrolled out of the answer.
+	var wasResolved []bool
 	for _, a := range kept {
 		if a.item.At.Before(since) {
 			continue
 		}
+		wasResolved = append(wasResolved, a.item.Resolved)
 		if up, ok := fresh.lastUp[a.monitor]; ok && up.After(a.item.At) {
 			a.item.Resolved = true
 		}
@@ -427,7 +432,7 @@ func keepKumaAlerts(kept []kumaAlert, fresh kumaAnswer, since time.Time) []kumaA
 				match = i
 				break
 			}
-			if f.open && a.item.At.Before(f.item.At) && (match < 0 || a.item.At.After(out[match].item.At)) {
+			if f.open && !wasResolved[i] && a.item.At.Before(f.item.At) && (match < 0 || a.item.At.After(out[match].item.At)) {
 				match = i
 			}
 		}
