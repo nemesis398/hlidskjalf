@@ -39,6 +39,7 @@ body {
   background: var(--base); color: var(--text);
   font-family: "JetBrainsMono Nerd Font Mono", monospace; font-size: 13px;
   font-variant-numeric: tabular-nums;
+  display: flex; flex-direction: column; min-height: 100dvh;
 }
 a { color: inherit; text-decoration: none; }
 i { font-style: normal; }
@@ -63,7 +64,7 @@ i { font-style: normal; }
 .bar .stat.warn { color: var(--peach); }
 .bar .clock { color: var(--mauve); font-weight: 700; }
 
-main { padding-bottom: 16px; }
+main { flex: 1; padding-bottom: 16px; }
 
 /* Section heads. */
 .sec { padding: 14px 16px 4px; color: var(--subtext0); display: flex; gap: 10px; align-items: center; }
@@ -124,7 +125,21 @@ tr.down td.name, tr.down td.seen { color: var(--red); }
 .up, .ms { white-space: nowrap; overflow: hidden; text-align: right; color: var(--subtext0); font-size: 12px; }
 .ms.stale { color: var(--overlay0); }
 
-.foot { background: var(--mantle); color: var(--overlay1); font-size: 12px; padding: 7px 16px; display: flex; justify-content: space-between; }
+/* The status line: at the window's bottom while the page scrolls. */
+.foot { position: sticky; bottom: 0; background: var(--mantle); color: var(--overlay1); font-size: 12px; padding: 7px 16px; display: flex; justify-content: space-between; }
+
+/* Home under the cells: the machines, and on the right what needs you and
+   the core services, one per line. A narrow window stacks them. */
+.cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.cols .svc { grid-template-columns: minmax(0, 1fr); }
+.needs { list-style: none; margin: 4px 16px 0; }
+.needs li { padding: 0 6px; height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; color: var(--peach); }
+.needs li.stale { color: var(--overlay0); }
+.needs a:hover { color: var(--text); }
+@media (width < 1000px) {
+  .cols { display: block; }
+  .cols .svc { grid-template-columns: repeat(2, 1fr); }
+}
 
 /* A stale source: Overlay0 on every value it feeds. A disk or backup that
    needs you stays Peach; a stale down row or service is not Red. */

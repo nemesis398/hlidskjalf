@@ -179,7 +179,7 @@ func TestDiskAt80IsPeach(t *testing.T) {
 	if strings.Contains(row(t, html, "beta"), `w-pct w"`) {
 		t.Errorf("disk at 79.9 %% is Peach")
 	}
-	if !strings.Contains(html, `<a class="stat warn" href="/status">`+iconNeeds+` 1 needs you</a>`) {
+	if !strings.Contains(html, `<a class="stat warn" href="/#needs">`+iconNeeds+` 1 needs you</a>`) {
 		t.Errorf("needs-you count is not 1 in Peach")
 	}
 }

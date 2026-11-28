@@ -929,3 +929,99 @@ func TestBeszelWithoutContainersIsNoAlarm(t *testing.T) {
 		t.Errorf("Sources[beszel-stats] = %+v: a Beszel that never had containers is not a failure", src)
 	}
 }
+
+// The first alerts poll can come before the first systems poll: the pollers
+// start at once. A source that has never been polled does not hold the alerts
+// back.
+func TestFirstAlertsPollBeforeSystemsIsNotStale(t *testing.T) {
+	ctx := context.Background()
+	b, k := filled()
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	s.pollAlerts(ctx)
+	if src := s.Current().Sources[srcAlerts]; !src.OK || src.Err != "" {
+		t.Errorf(`Sources[%q] = %+v, want OK: the systems poll has not run yet`, srcAlerts, src)
+	}
+	s.pollSystems(ctx)
+	if src := s.Current().Sources[srcAlerts]; !src.OK || src.Err != "" {
+		t.Errorf(`after the systems poll Sources[%q] = %+v, want OK`, srcAlerts, src)
+	}
+}
+
+// A systems poll that failed after it ran does hold the alerts back.
+func TestFailedSystemsPollGatesAlerts(t *testing.T) {
+	ctx := context.Background()
+	b, k := filled()
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	s.pollSystems(ctx)
+	b.set(func(f *fakeBeszel) { f.systemsErr = errBoom })
+	s.pollSystems(ctx)
+
+	s.pollAlerts(ctx)
+	src := s.Current().Sources[srcAlerts]
+	if src.OK || src.Err == "" {
+		t.Errorf(`Sources[%q] = %+v, want not OK with an error`, srcAlerts, src)
+	}
+}
+
+// Every publish carries a Seq one higher than the one before it.
+func TestSeqRisesOnPublish(t *testing.T) {
+	ctx := context.Background()
+	b, k := filled()
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	if got := s.Current().Seq; got != 0 {
+		t.Errorf("the first snapshot has Seq %d, want 0", got)
+	}
+	for i := range 3 {
+		s.pollSystems(ctx)
+		if got, want := s.Current().Seq, uint64(i+1); got != want {
+			t.Fatalf("after publish %d: Seq = %d, want %d", i+1, got, want)
+		}
+	}
+}
+
+// The channel of Changed is closed by the next publish, and a fresh one takes
+// its place.
+func TestChangedClosesOnPublish(t *testing.T) {
+	ctx := context.Background()
+	b, k := filled()
+	s := newStore(b, k, &clock{t: t0}, Options{})
+
+	ch := s.Changed()
+	select {
+	case <-ch:
+		t.Fatal("Changed is closed before any publish")
+	default:
+	}
+
+	s.pollSystems(ctx)
+	select {
+	case <-ch:
+	default:
+		t.Fatal("Changed is not closed by the publish")
+	}
+
+	// The next publish closes the fresh channel, not the old one.
+	next := s.Changed()
+	if next == ch {
+		t.Fatal("Changed returns the same channel after a publish")
+	}
+	s.pollSystems(ctx)
+	select {
+	case <-next:
+	default:
+		t.Fatal("the fresh channel is not closed by the publish")
+	}
+}
+
+// A fake store never publishes, so its channel stays open.
+func TestFakeStoreNeverClosesChanged(t *testing.T) {
+	f := Fake(nil)
+	select {
+	case <-f.Changed():
+		t.Fatal("a fake store closed its channel")
+	default:
+	}
+}

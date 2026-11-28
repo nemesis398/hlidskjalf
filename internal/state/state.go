@@ -28,6 +28,9 @@ const (
 	srcToken  = "beszel-token"
 )
 
+// notPolled is the error a source carries before its first poll.
+const notPolled = "not polled yet"
+
 // SystemsSource lists the Beszel systems.
 type SystemsSource interface {
 	Systems(ctx context.Context) ([]beszel.System, error)
@@ -51,6 +54,7 @@ type StatusSource interface {
 // readers may keep and range over it without locks.
 type Snapshot struct {
 	At         time.Time                     // when this snapshot was published
+	Seq        uint64                        // one higher on every publish; the first snapshot has 0
 	Systems    []beszel.System               // as Beszel returns them
 	CPU24      map[string][]Point            // by system ID: CPU % of the 20m records of the last 24 h, oldest first
 	Containers map[string][]beszel.Container // by system ID: the containers of the newest 1m container record
@@ -115,6 +119,7 @@ type Store struct {
 	fake bool
 	mu   sync.Mutex // taken only by publish
 	cur  atomic.Pointer[Snapshot]
+	ch   chan struct{} // closed by the next publish; guarded by mu
 }
 
 // New returns a store whose snapshot has no data and every source not OK
@@ -128,8 +133,8 @@ func New(o Options) *Store {
 	o.StatsEvery = cmp.Or(o.StatsEvery, 5*time.Minute)
 	o.AlertsEvery = cmp.Or(o.AlertsEvery, 60*time.Second)
 
-	notYet := Source{Err: "not polled yet"}
-	s := &Store{o: o}
+	notYet := Source{Err: notPolled}
+	s := &Store{o: o, ch: make(chan struct{})}
 	s.cur.Store(&Snapshot{
 		At:         o.Now(),
 		CPU24:      map[string][]Point{},
@@ -152,7 +157,7 @@ func Fake(snap *Snapshot) *Store {
 	if snap == nil {
 		snap = &Snapshot{}
 	}
-	s := &Store{fake: true}
+	s := &Store{fake: true, ch: make(chan struct{})}
 	s.cur.Store(snap)
 	return s
 }
@@ -160,6 +165,15 @@ func Fake(snap *Snapshot) *Store {
 // Current returns the latest snapshot. It never blocks and is never nil.
 func (s *Store) Current() *Snapshot {
 	return s.cur.Load()
+}
+
+// Changed returns a channel that the next publish closes. A reader that waits
+// on it learns that a newer snapshot is there; the reader never blocks the
+// publisher. The channel of a fake store is never closed.
+func (s *Store) Changed() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ch
 }
 
 // publish copies the current snapshot, lets change replace its fields and
@@ -175,7 +189,13 @@ func (s *Store) publish(change func(next *Snapshot)) {
 	next.Sources[srcStats] = joinSources(next.stats, next.containers)
 	next.Alerts = mergeAlerts(kumaItems(next.kumaAlerts), beszelAlerts(next.beszelEvents, next.Systems))
 	next.At = s.o.Now()
+	next.Seq++
 	s.cur.Store(&next)
+
+	// The readers of the old channel learn of the new snapshot; a fresh one
+	// takes its place for the next publish.
+	close(s.ch)
+	s.ch = make(chan struct{})
 }
 
 // okAt is a successful poll at t.

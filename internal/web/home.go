@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"html/template"
 	"net/http"
 	"slices"
@@ -18,6 +19,7 @@ const (
 	diskWarn    = 80.0      // a disk at this percentage or more needs you
 	beatSlots   = 30        // beats drawn per core service, as state keeps them
 	backupGroup = "Backups" // the Kuma group whose monitors are the backups
+	day         = 24 * time.Hour
 	sparkW      = 190
 	sparkH      = 22
 )
@@ -30,13 +32,29 @@ type homeView struct {
 	BeatCount int
 	Services  []service
 	Sources   []footSource
+	Needs     []needItem // why the hub needs you, one line each
 
 	needs int
 }
 
+// needItem is one reason why the hub needs you. Href is where the reason can
+// be looked at; it is empty when there is no page for it.
+type needItem struct {
+	Text string
+	Href string
+}
+
 type cell struct {
-	Icon, Key, Value, Detail string
-	Need, Muted, Stale       bool
+	Icon, Key, Value   string
+	Detail             []detailPart
+	Need, Muted, Stale bool
+}
+
+// detailPart is one piece of a cell's detail line. A stale piece wears the
+// stale class on its own; a cell that is stale as a whole marks its line.
+type detailPart struct {
+	Text  string
+	Stale bool
 }
 
 type machine struct {
@@ -60,8 +78,9 @@ type footSource struct {
 
 func (s *Server) serveHome(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
-	v := s.buildHome(s.st.Current(), now)
-	s.render(w, "home.html", page{Tab: "Home", Needs: v.needs, Clock: s.clock(now), Main: v})
+	snap := s.st.Current()
+	v := s.buildHome(snap, now)
+	s.render(w, "home.html", page{Tab: "Home", Needs: v.needs, Clock: s.clock(now), Seq: snap.Seq, Main: v})
 }
 
 // buildHome turns the snapshot into the Home screen; it reads nothing else.
@@ -86,7 +105,7 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 			m.Seen = uptime(sys.Info.Uptime)
 			if sys.Info.DiskPct >= diskWarn {
 				m.DiskClass = " w"
-				v.needs++
+				v.Needs = append(v.Needs, needItem{Text: sys.Name + " disk " + strconv.FormatFloat(sys.Info.DiskPct, 'f', 0, 64) + " %"})
 			}
 		case sys.Status == "down" && s.away[sys.Name]:
 			word = "away"
@@ -100,7 +119,7 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 			if n := len(points); n > 0 {
 				m.Seen += " " + age(now, points[n-1].T)
 			}
-			v.needs++
+			v.Needs = append(v.Needs, needItem{Text: sys.Name + " down " + downAge(now, points)})
 		default: // paused or pending: neither data nor a failure
 			word = sys.Status
 			m.Class, m.Spark, m.Seen = "away", chart.Sparkline(nil, sparkW, sparkH), word
@@ -124,7 +143,8 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 	kuma := snap.Sources["kuma"]
 	backups, nb := s.backupsCell(snap, now, kuma)
 	alerts, na := s.alertsCell(snap, now)
-	v.needs += nb + na
+	v.Needs = append(v.Needs, nb...)
+	v.Needs = append(v.Needs, na...)
 	v.Cells = []cell{
 		backups,
 		{Icon: iconUpdates, Key: "updates", Value: "·", Muted: true},
@@ -151,8 +171,9 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 	// every system would be an orphan, so nothing is compared; before Beszel
 	// and Kuma have answered once, every host would read missing.
 	if len(s.inv.Hosts) > 0 && !snap.Sources["beszel"].At.IsZero() && !snap.Sources["kuma"].At.IsZero() {
-		v.needs += coverage.NeedsYou(coverage.Build(s.inv, snap.Systems, snap.Monitors, now))
+		v.Needs = append(v.Needs, s.coverageNeeds(snap, now)...)
 	}
+	v.needs = len(v.Needs)
 	return v
 }
 
@@ -163,11 +184,47 @@ func sortedSystems(snap *state.Snapshot) []beszel.System {
 	return out
 }
 
-// backupsCell counts the Backups group's monitors whose last beat is up.
-func (s *Server) backupsCell(snap *state.Snapshot, now time.Time, kuma state.Source) (cell, int) {
+// coverageNeeds names the hosts the tools do not cover, and the things the
+// tools watch that no host names. It walks the coverage rows the way
+// coverage.NeedsYou counts them, so the list and the count always agree.
+func (s *Server) coverageNeeds(snap *state.Snapshot, now time.Time) []needItem {
+	rows := coverage.Build(s.inv, snap.Systems, snap.Monitors, now)
+	var out []needItem
+	for _, r := range rows {
+		if r.OutOfScope {
+			continue
+		}
+		if !r.InInventory {
+			// An orphan: a thing a tool watches that no host names.
+			tool := "Kuma"
+			if r.Beszel.Name != "" {
+				tool = "Beszel"
+			}
+			out = append(out, needItem{Text: r.Key + " in " + tool + " matches no host", Href: "/coverage"})
+			continue
+		}
+		if r.Beszel.Missing {
+			out = append(out, needItem{Text: r.Key + " has no Beszel " + cmp.Or(r.Beszel.Name, "system"), Href: "/coverage"})
+			continue
+		}
+		for _, c := range r.Kuma {
+			if c.Missing {
+				out = append(out, needItem{Text: r.Key + " has no Kuma " + cmp.Or(c.Name, "monitor"), Href: "/coverage"})
+				break
+			}
+		}
+	}
+	return out
+}
+
+// backupsCell counts the Backups group's monitors whose last beat is up. A
+// beat of more than a day reads as an age, in Overlay0: the time of day alone
+// would not tell that the backup has not run for weeks.
+func (s *Server) backupsCell(snap *state.Snapshot, now time.Time, kuma state.Source) (cell, []needItem) {
 	c := cell{Icon: iconBackups, Key: "backups"}
 	var ok, total int
-	var detail []string
+	var detail []detailPart
+	var needs []needItem
 	for _, m := range snap.Monitors {
 		if m.Group != backupGroup {
 			continue
@@ -176,27 +233,50 @@ func (s *Server) backupsCell(snap *state.Snapshot, now time.Time, kuma state.Sou
 		if m.Status == 1 {
 			ok++
 		}
-		detail = append(detail, m.Name+" "+clockOf(m.Last, s.loc))
+		if !m.Last.IsZero() && now.Sub(m.Last) > day {
+			detail = append(detail, detailPart{Text: m.Name + " " + age(now, m.Last), Stale: true})
+		} else {
+			detail = append(detail, detailPart{Text: m.Name + " " + clockOf(m.Last, s.loc)})
+		}
+		if m.Status != 1 {
+			needs = append(needs, needItem{Text: m.Name + " backup " + backupStatus(now, m)})
+		}
 	}
 	if total == 0 {
 		c.Value, c.Muted = "·", true
 	} else {
 		c.Value = strconv.Itoa(ok) + " / " + strconv.Itoa(total) + " ok"
-		c.Detail = strings.Join(detail, " · ")
+		c.Detail = detail
 		c.Need = ok < total
 	}
 	if !kuma.OK {
-		c.Detail, c.Stale = "kuma "+staleText(now, kuma), true
+		c.Detail = []detailPart{{Text: "kuma " + staleText(now, kuma)}}
+		c.Stale = true
 	}
-	return c, total - ok
+	return c, needs
+}
+
+// backupStatus is the word of a backup monitor that is not up: its status, or
+// how long ago its last beat was.
+func backupStatus(now time.Time, m state.MonitorState) string {
+	switch m.Status {
+	case 0:
+		return "down"
+	case 2:
+		return "pending"
+	case 3:
+		return "maintenance"
+	}
+	return age(now, m.Last)
 }
 
 // alertsCell sums up the alerts of the last 24 h, leaving out those of a
 // machine that is away when down: its Beszel status rows and the Kuma beats
 // of a monitor named like it.
-func (s *Server) alertsCell(snap *state.Snapshot, now time.Time) (cell, int) {
+func (s *Server) alertsCell(snap *state.Snapshot, now time.Time) (cell, []needItem) {
 	c := cell{Icon: iconAlerts, Key: "alerts"}
 	var shown []state.AlertItem
+	var needs []needItem
 	open := 0
 	for _, a := range snap.Alerts {
 		if a.At.Before(now.Add(-24*time.Hour)) || s.away[a.Subject] && (a.Source == "kuma" || strings.HasPrefix(a.Text, "Status")) {
@@ -205,6 +285,7 @@ func (s *Server) alertsCell(snap *state.Snapshot, now time.Time) (cell, int) {
 		shown = append(shown, a)
 		if !a.Resolved {
 			open++
+			needs = append(needs, needItem{Text: a.Subject + " " + a.Text + " " + clockOf(a.At, s.loc)})
 		}
 	}
 	switch {
@@ -218,15 +299,16 @@ func (s *Server) alertsCell(snap *state.Snapshot, now time.Time) (cell, int) {
 	}
 	if len(shown) > 0 {
 		a := shown[0] // newest first
-		c.Detail = a.Subject + " " + a.Text + " " + clockOf(a.At, s.loc)
+		c.Detail = []detailPart{{Text: a.Subject + " " + a.Text + " " + clockOf(a.At, s.loc)}}
 	}
 	for _, name := range []string{"kuma", "beszel-alerts"} {
 		if src := snap.Sources[name]; !src.OK {
-			c.Detail, c.Stale = name+" "+staleText(now, src), true
+			c.Detail = []detailPart{{Text: name + " " + staleText(now, src)}}
+			c.Stale = true
 			break
 		}
 	}
-	return c, open
+	return c, needs
 }
 
 // serviceRow is one core service: its last status, beats, uptime and response.
@@ -313,6 +395,14 @@ func age(now, t time.Time) string {
 	default:
 		return strconv.Itoa(int(d/(24*time.Hour))) + " d"
 	}
+}
+
+// downAge is how long ago a down machine's last record was.
+func downAge(now time.Time, points []state.Point) string {
+	if len(points) == 0 {
+		return "never"
+	}
+	return age(now, points[len(points)-1].T)
 }
 
 // staleText is a stale source's age: "12 min old", or "never".

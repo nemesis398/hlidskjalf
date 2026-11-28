@@ -53,7 +53,7 @@ var tabs = []struct{ Name, Href string }{
 // Server serves the screens. Build it with NewServer.
 type Server struct {
 	cfg    config.Config
-	st     *state.Store
+	st     store
 	now    func() time.Time
 	loc    *time.Location
 	secret []byte // the edge secret; empty lets nobody in
@@ -66,6 +66,16 @@ type Server struct {
 	static  map[string]asset
 	timings *timings
 	mux     *http.ServeMux
+
+	pingEvery     time.Duration // how often the event stream keeps itself alive
+	coalesceEvery time.Duration // how long the event stream waits before it writes
+}
+
+// store is what the server reads: the current snapshot, and the channel the
+// next publish closes.
+type store interface {
+	Current() *state.Snapshot
+	Changed() <-chan struct{}
 }
 
 type asset struct {
@@ -92,21 +102,23 @@ func WithInventory(inv inventory.Inventory) Option {
 	return func(s *Server) { s.inv = inv }
 }
 
-func newServer(cfg config.Config, st *state.Store, now func() time.Time, opts ...Option) *Server {
+func newServer(cfg config.Config, st store, now func() time.Time, opts ...Option) *Server {
 	loc, err := time.LoadLocation(cmp.Or(cfg.Timezone, "Europe/Berlin"))
 	if err != nil {
 		slog.Error("web: timezone unknown, using UTC", "timezone", cfg.Timezone, "err", err)
 		loc = time.UTC
 	}
 	s := &Server{
-		cfg:     cfg,
-		st:      st,
-		now:     now,
-		loc:     loc,
-		users:   set(cfg.AllowedUsers),
-		away:    set(cfg.AwayWhenDown),
-		static:  loadStatic(),
-		timings: newTimings("/", "/status"),
+		cfg:           cfg,
+		st:            st,
+		now:           now,
+		loc:           loc,
+		users:         set(cfg.AllowedUsers),
+		away:          set(cfg.AwayWhenDown),
+		static:        loadStatic(),
+		timings:       newTimings("/", "/status"),
+		pingEvery:     25 * time.Second,
+		coalesceEvery: time.Second,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -131,6 +143,7 @@ func newServer(cfg config.Config, st *state.Store, now func() time.Time, opts ..
 	mux.Handle("GET /{$}", s.requireUser(http.HandlerFunc(s.serveHome)))
 	mux.Handle("GET /status", s.requireUser(http.HandlerFunc(s.serveStatus)))
 	mux.Handle("GET /coverage", s.requireUser(http.HandlerFunc(s.serveCoverage)))
+	mux.Handle("GET /events", s.requireUser(http.HandlerFunc(s.serveEvents)))
 	mux.Handle("POST /ui/timing", s.requireUser(http.HandlerFunc(s.timings.serve)))
 	s.mux = mux
 	return s
@@ -186,6 +199,7 @@ type page struct {
 	Tab   string
 	Needs int
 	Clock string
+	Seq   uint64 // the Seq of the snapshot this page was rendered from
 	Main  any
 }
 
@@ -356,5 +370,5 @@ func (s *Server) serveStatus(w http.ResponseWriter, r *http.Request) {
 			v.Warnings = append(v.Warnings, name+": "+a+", "+cmp.Or(src.Err, "no data"))
 		}
 	}
-	s.render(w, "status.html", page{Tab: "", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Main: v})
+	s.render(w, "status.html", page{Tab: "", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Seq: snap.Seq, Main: v})
 }

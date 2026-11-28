@@ -2,19 +2,30 @@
 {{define "main"}}{{with .Main}}
 <div class="sec"><b>since yesterday {{.Since}}</b><span class="rule"></span></div>
 <div class="summary">
-{{range .Cells}}<div class="cell{{if .Need}} need{{end}}{{if .Stale}} stale{{end}}"><div class="k"><i>{{.Icon}}</i>{{.Key}}</div><div class="v{{if .Muted}} muted{{end}}">{{.Value}}</div><div class="d{{if .Stale}} stale{{end}}">{{.Detail}}</div></div>
+{{range .Cells}}<div class="cell{{if .Need}} need{{end}}{{if .Stale}} stale{{end}}"><div class="k"><i>{{.Icon}}</i>{{.Key}}</div><div class="v{{if .Muted}} muted{{end}}">{{.Value}}</div><div class="d{{if .Stale}} stale{{end}}">{{range $i, $p := .Detail}}{{if $i}} · {{end}}{{if $p.Stale}}<span class="stale">{{$p.Text}}</span>{{else}}{{$p.Text}}{{end}}{{end}}</div></div>
 {{end}}</div>
 
+<div class="cols">
+<div class="left">
 <div class="sec"><b>machines</b><span>· cpu, last 24 h</span>{{with .StatsAge}}<span class="stale">· {{.}}</span>{{end}}<span class="rule"></span></div>
 <table class="m">
 <tr><th class="w-name"></th><th class="spark">24 h ago · now</th><th class="num w-pct">cpu %</th><th class="num w-pct">mem %</th><th class="num w-pct">disk %</th><th class="seen">up</th></tr>
 {{range .Machines}}<tr{{with .Class}} class="{{.}}"{{end}}><td class="name w-name">{{.Name}}</td><td class="spark">{{.Spark}}</td><td class="num w-pct{{.CPUClass}}">{{.CPU}}</td><td class="num w-pct{{.MemClass}}">{{.Mem}}</td><td class="num w-pct{{.DiskClass}}">{{.Disk}}</td><td class="seen w-age{{.SeenClass}}">{{.Seen}}</td></tr>
 {{end}}</table>
+</div>
+
+<div class="right">
+<div class="sec" id="needs"><b>needs you</b><span class="rule"></span></div>
+<ul class="needs">
+{{range .Needs}}<li class="need-item">{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</li>
+{{else}}<li class="stale">nothing needs you</li>
+{{end}}</ul>
 
 <div class="sec"><b>core services</b><span>· uptime 24 h, last {{.BeatCount}} beats</span><span class="rule"></span></div>
 <div class="svc">
 {{range .Services}}<div class="s{{.Class}}"><span class="dot{{.Stale}}"></span><span class="sname w-name{{.Stale}}">{{.Name}}</span><span class="beats{{.Stale}}">{{range .Beats}}<span{{with .}} class="{{.}}"{{end}}></span>{{end}}</span><span class="up w-pct{{.Stale}}">{{.Uptime}}</span><span class="ms w-age{{.MSClass}}">{{.MS}}</span></div>
 {{end}}</div>
-
-<footer class="foot"><span>Everything not listed above is fine.</span><span>data:{{range $i, $s := .Sources}}{{if $i}} ·{{end}} <span{{if not $s.OK}} class="stale"{{end}}>{{$s.Name}} {{$s.Age}}</span>{{end}}</span></footer>
+</div>
+</div>
 {{end}}{{end}}
+{{define "foot"}}{{with .Main}}<footer class="foot"><span>Everything not listed above is fine.</span><span>data:{{range $i, $s := .Sources}}{{if $i}} ·{{end}} <span{{if not $s.OK}} class="stale"{{end}}>{{$s.Name}} {{$s.Age}}</span>{{end}}</span></footer>{{end}}{{end}}

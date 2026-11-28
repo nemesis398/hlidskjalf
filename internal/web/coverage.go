@@ -45,7 +45,7 @@ func (s *Server) serveCoverage(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	snap := s.st.Current()
 	if len(s.inv.Hosts) == 0 {
-		s.render(w, "coverage.html", page{Tab: "Machines", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Main: coverageView{NoInventory: true}})
+		s.render(w, "coverage.html", page{Tab: "Machines", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Seq: snap.Seq, Main: coverageView{NoInventory: true}})
 		return
 	}
 	rows := coverage.Build(s.inv, snap.Systems, snap.Monitors, now)
@@ -84,7 +84,7 @@ func (s *Server) serveCoverage(w http.ResponseWriter, r *http.Request) {
 		}
 		v.Rows = append(v.Rows, cr)
 	}
-	s.render(w, "coverage.html", page{Tab: "Machines", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Main: v})
+	s.render(w, "coverage.html", page{Tab: "Machines", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Seq: snap.Seq, Main: v})
 }
 
 // durationAge is how long ago a beat was, in its largest unit. A beat that

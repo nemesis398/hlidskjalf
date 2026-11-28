@@ -6,18 +6,20 @@
 <title>{{block "title" .}}hub{{end}} · hub</title>
 <link rel="stylesheet" href="{{static "style.css"}}">
 <script src="{{static "timing.js"}}" defer></script>
+<script src="{{static "live.js"}}" defer></script>
 </head>
-<body>
+<body data-seq="{{.Seq}}">
 {{block "bar" .}}<nav class="bar">
 <span class="brand"><i>{{icon "brand"}}</i> hub</span>
 {{range .Tabs}}<a class="tab{{if .On}} on{{end}}" href="{{.Href}}">{{.Name}}</a>
 {{end}}<span class="spacer"></span>
-<a class="stat{{if .Needs}} warn{{end}}" href="/status">{{icon "needs"}} {{.Needs}} needs you</a>
+<a class="stat{{if .Needs}} warn{{end}}" href="/#needs">{{icon "needs"}} {{.Needs}} needs you</a>
 <span class="stat clock">{{.Clock}}</span>
 </nav>{{end}}
 <main>
 {{block "main" .}}{{end}}
 </main>
+{{block "foot" .}}{{end}}
 </body>
 </html>
 {{end}}

@@ -214,7 +214,7 @@ func (s *Store) pollAlerts(ctx context.Context) {
 		}
 	}
 	s.publish(func(next *Snapshot) {
-		if err == nil && !next.Sources[srcBeszel].OK {
+		if err == nil && beszelDown(next.Sources[srcBeszel]) {
 			err = errBeszelDown
 		}
 		if err != nil {
@@ -227,6 +227,13 @@ func (s *Store) pollAlerts(ctx context.Context) {
 	if err != nil {
 		logFailure(srcAlerts, err)
 	}
+}
+
+// beszelDown says whether the systems poll failed. A source that has never
+// been polled does not hold the alerts back: the pollers start at once, so the
+// first alerts poll can come before the first systems poll.
+func beszelDown(src Source) bool {
+	return !src.OK && !(src.At.IsZero() && src.Err == notPolled)
 }
 
 // pollKuma reads the metrics and every status page with its heartbeats. Any
