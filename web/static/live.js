@@ -8,13 +8,12 @@
     var b = document.body.dataset;
     if (busy || want === undefined || want === b.seq || want === asked) return;
     busy = true; asked = want;
-    var y = scrollY;
     fetch(location.href, opt).then(function (r) {
       if (ended(r)) location.reload();
       if (!r.ok) throw r;
       return r.text();
     }).then(function (t) {
-      var d = new DOMParser().parseFromString(t, "text/html");
+      var d = new DOMParser().parseFromString(t, "text/html"), y = scrollY;
       ["nav.bar", "main", "footer.foot"].forEach(function (s) {
         var o = document.querySelector(s), n = d.querySelector(s);
         if (o && n) o.replaceWith(n);

@@ -28,8 +28,8 @@ const (
 	srcToken  = "beszel-token"
 )
 
-// notPolled is the error a source carries before its first poll.
-const notPolled = "not polled yet"
+// NotPolled is the error a source carries before its first poll.
+const NotPolled = "not polled yet"
 
 // SystemsSource lists the Beszel systems.
 type SystemsSource interface {
@@ -117,7 +117,7 @@ type Options struct {
 type Store struct {
 	o    Options
 	fake bool
-	mu   sync.Mutex // taken only by publish
+	mu   sync.Mutex // taken by publish and Changed; guards ch
 	cur  atomic.Pointer[Snapshot]
 	ch   chan struct{} // closed by the next publish; guarded by mu
 }
@@ -133,7 +133,7 @@ func New(o Options) *Store {
 	o.StatsEvery = cmp.Or(o.StatsEvery, 5*time.Minute)
 	o.AlertsEvery = cmp.Or(o.AlertsEvery, 60*time.Second)
 
-	notYet := Source{Err: notPolled}
+	notYet := Source{Err: NotPolled}
 	s := &Store{o: o, ch: make(chan struct{})}
 	s.cur.Store(&Snapshot{
 		At:         o.Now(),

@@ -71,13 +71,19 @@ func eventsServer(t *testing.T, st *pubStore) *Server {
 // lines, read by one goroutine until the body is closed.
 func openEvents(t *testing.T, ts *httptest.Server) (*http.Response, <-chan string) {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodGet, ts.URL+"/events", nil)
+	return openEventsAt(t, ts.Client(), ts.URL)
+}
+
+// openEventsAt is openEvents for a server at base, asked through c.
+func openEventsAt(t *testing.T, c *http.Client, base string) (*http.Response, <-chan string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, base+"/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Remote-User", "alice")
 	req.Header.Set("X-Hlidskjalf-Edge", testSecret)
-	res, err := ts.Client().Do(req)
+	res, err := c.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,5 +396,94 @@ func TestLiveScriptIsSmall(t *testing.T) {
 	snap := fixture(t, "normal")
 	if !regexp.MustCompile(`<script src="/static/live\.js\?h=[0-9a-f]+" defer></script>`).MatchString(home(t, testConfig(snap), snap)) {
 		t.Error("Home does not load live.js with defer")
+	}
+}
+
+// The server's WriteTimeout does not cut the stream: pings still arrive long
+// after it.
+func TestEventsOutliveWriteTimeout(t *testing.T) {
+	srv := eventsServer(t, newPubStore())
+	srv.pingEvery = 50 * time.Millisecond
+	ts := httptest.NewUnstartedServer(srv)
+	ts.Config.WriteTimeout = 200 * time.Millisecond
+	ts.Start()
+	t.Cleanup(ts.Close)
+	_, lines := openEvents(t, ts)
+	collect(lines, time.Second)
+	if got := collect(lines, 300*time.Millisecond); !slices.Contains(got, ": ping") {
+		t.Errorf("after 1 s the stream holds no ping: %q", got)
+	}
+}
+
+// Shutdown ends an open stream at once instead of waiting for its deadline.
+func TestShutdownEndsStreams(t *testing.T) {
+	stop := make(chan struct{})
+	srv := eventsServer(t, newPubStore())
+	WithStop(stop)(srv)
+	hs := &http.Server{Handler: srv}
+	hs.RegisterOnShutdown(func() { close(stop) })
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := make(chan error, 1)
+	go func() { served <- hs.Serve(ln) }()
+
+	_, lines := openEventsAt(t, &http.Client{}, "http://"+ln.Addr().String())
+	if got := dataEvents(collect(lines, 200*time.Millisecond)); len(got) != 1 {
+		t.Fatalf("the stream opened with the events %v, want one", got)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	start := time.Now()
+	if err := hs.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("Shutdown took %v with a stream open, want under 1 s", d)
+	}
+	if err := <-served; err != http.ErrServerClosed {
+		t.Errorf("Serve returned %v", err)
+	}
+}
+
+// The status line's data part leads to the status screen.
+func TestFootLinksToStatus(t *testing.T) {
+	snap := fixture(t, "normal")
+	html := home(t, testConfig(snap), snap)
+	if !regexp.MustCompile(`<footer class="foot">.*<a href="/status">data:`).MatchString(html) {
+		t.Errorf("the status line does not link to /status: %s", html[strings.LastIndex(html, "<footer"):])
+	}
+}
+
+// A Beszel token near its expiry needs you: one line naming the date, linked
+// to the status screen, and one more in the count.
+func TestTokenExpiryNeedsYou(t *testing.T) {
+	count := func(html string) (n, items int) {
+		m := regexp.MustCompile(`(\d+) needs you</a>`).FindStringSubmatch(html)
+		if m == nil {
+			t.Fatal("Home shows no needs-you count")
+		}
+		n, _ = strconv.Atoi(m[1])
+		return n, strings.Count(html, `class="need-item"`)
+	}
+	snap := fixture(t, "normal")
+	before, _ := count(home(t, testConfig(snap), snap))
+
+	snap.Sources["beszel-token"] = state.Source{Err: "expires 2026-12-26"}
+	html := home(t, testConfig(snap), snap)
+	if !strings.Contains(html, `<li class="need-item"><a href="/status">beszel token expires 2026-12-26</a></li>`) {
+		t.Errorf("the list does not name the token's expiry: %s", html)
+	}
+	n, items := count(html)
+	if n != before+1 || items != n {
+		t.Errorf("the bar counts %d (before %d), the list holds %d lines", n, before, items)
+	}
+
+	// A token not checked yet needs nobody.
+	snap.Sources["beszel-token"] = state.Source{Err: state.NotPolled}
+	if n, _ := count(home(t, testConfig(snap), snap)); n != before {
+		t.Errorf("an unpolled token counts %d, want %d", n, before)
 	}
 }

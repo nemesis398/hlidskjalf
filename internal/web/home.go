@@ -32,9 +32,7 @@ type homeView struct {
 	BeatCount int
 	Services  []service
 	Sources   []footSource
-	Needs     []needItem // why the hub needs you, one line each
-
-	needs int
+	Needs     []needItem // why the hub needs you, one line each; the bar counts them
 }
 
 // needItem is one reason why the hub needs you. Href is where the reason can
@@ -80,7 +78,7 @@ func (s *Server) serveHome(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	snap := s.st.Current()
 	v := s.buildHome(snap, now)
-	s.render(w, "home.html", page{Tab: "Home", Needs: v.needs, Clock: s.clock(now), Seq: snap.Seq, Main: v})
+	s.render(w, "home.html", page{Tab: "Home", Needs: len(v.Needs), Clock: s.clock(now), Seq: snap.Seq, Main: v})
 }
 
 // buildHome turns the snapshot into the Home screen; it reads nothing else.
@@ -173,7 +171,12 @@ func (s *Server) buildHome(snap *state.Snapshot, now time.Time) homeView {
 	if len(s.inv.Hosts) > 0 && !snap.Sources["beszel"].At.IsZero() && !snap.Sources["kuma"].At.IsZero() {
 		v.Needs = append(v.Needs, s.coverageNeeds(snap, now)...)
 	}
-	v.needs = len(v.Needs)
+
+	// A Beszel token near its expiry needs you; its error names the date, and
+	// the status screen shows the rest. A token not checked yet needs nobody.
+	if tok := snap.Sources["beszel-token"]; !tok.OK && tok.Err != "" && tok.Err != state.NotPolled {
+		v.Needs = append(v.Needs, needItem{Text: "beszel token " + tok.Err, Href: "/status"})
+	}
 	return v
 }
 

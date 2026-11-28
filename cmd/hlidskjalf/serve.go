@@ -80,14 +80,18 @@ func runServe(args []string) int {
 		st.Run(ctx)
 	}()
 
+	// Shutdown waits for every handler; an open event stream ends only when
+	// told, so the hook closes stopping and the streams return at once.
+	stopping := make(chan struct{})
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           web.NewServer(cfg, st, web.WithInventory(inv)),
+		Handler:           web.NewServer(cfg, st, web.WithInventory(inv), web.WithStop(stopping)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	srv.RegisterOnShutdown(func() { close(stopping) })
 	served := make(chan error, 1)
 	go func() { served <- srv.ListenAndServe() }()
 	slog.Info("serve: listening", "addr", cfg.Listen)

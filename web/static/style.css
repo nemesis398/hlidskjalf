@@ -129,14 +129,22 @@ tr.down td.name, tr.down td.seen { color: var(--red); }
 .foot { position: sticky; bottom: 0; background: var(--mantle); color: var(--overlay1); font-size: 12px; padding: 7px 16px; display: flex; justify-content: space-between; }
 
 /* Home under the cells: the machines, and on the right what needs you and
-   the core services, one per line. A narrow window stacks them. */
-.cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+   the core services, one per line. Each column has a floor (1ch is 7.2 px at
+   12 px, 7.8 px at 13 px):
+   left 673 px: the head row's fixed cells, each with 16 px padding, name 18ch
+     at 12 px 145.6 + spark 222 + three times 6ch at 12 px 59.2, and "down
+     59 min" (11ch at 12 px) 95.2 make 640.4, plus 32 margin;
+   right 490 px: a service row's fixed tracks, 8 + 18ch 140.4 + 7ch 54.6 +
+     8ch 62.4 at 13 px + 4 gaps 32 + 12 padding make 309.4, its 30 beats at
+     3 px with 29 gaps of 2 px 148, plus 32 margin.
+   A window narrower than 673 + 490 = 1163 px plus a 15 px scrollbar stacks them. */
+.cols { display: grid; grid-template-columns: minmax(673px, 3fr) minmax(490px, 2fr); align-items: start; }
 .cols .svc { grid-template-columns: minmax(0, 1fr); }
 .needs { list-style: none; margin: 4px 16px 0; }
 .needs li { padding: 0 6px; height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; color: var(--peach); }
 .needs li.stale { color: var(--overlay0); }
 .needs a:hover { color: var(--text); }
-@media (width < 1000px) {
+@media (width < 1178px) {
   .cols { display: block; }
   .cols .svc { grid-template-columns: repeat(2, 1fr); }
 }

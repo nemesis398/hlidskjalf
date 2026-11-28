@@ -233,7 +233,7 @@ func (s *Store) pollAlerts(ctx context.Context) {
 // been polled does not hold the alerts back: the pollers start at once, so the
 // first alerts poll can come before the first systems poll.
 func beszelDown(src Source) bool {
-	return !src.OK && !(src.At.IsZero() && src.Err == notPolled)
+	return !src.OK && !(src.At.IsZero() && src.Err == NotPolled)
 }
 
 // pollKuma reads the metrics and every status page with its heartbeats. Any

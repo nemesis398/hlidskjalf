@@ -28,4 +28,4 @@
 </div>
 </div>
 {{end}}{{end}}
-{{define "foot"}}{{with .Main}}<footer class="foot"><span>Everything not listed above is fine.</span><span>data:{{range $i, $s := .Sources}}{{if $i}} ·{{end}} <span{{if not $s.OK}} class="stale"{{end}}>{{$s.Name}} {{$s.Age}}</span>{{end}}</span></footer>{{end}}{{end}}
+{{define "foot"}}{{with .Main}}<footer class="foot"><span>Everything not listed above is fine.</span><a href="/status">data:{{range $i, $s := .Sources}}{{if $i}} ·{{end}} <span{{if not $s.OK}} class="stale"{{end}}>{{$s.Name}} {{$s.Age}}</span>{{end}}</a></footer>{{end}}{{end}}

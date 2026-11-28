@@ -13,7 +13,8 @@ import (
 // snapshot at once, then the Seq of every later snapshot, so an open page
 // knows when it is out of date. It writes at most one event per
 // coalesceEvery: a burst of publishes collapses into one event that carries
-// the newest Seq. A comment line every pingEvery keeps the stream alive.
+// the newest Seq. A comment line every pingEvery keeps the stream alive. It
+// returns when the request ends or the server shuts down.
 func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
@@ -38,12 +39,14 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.stop:
+			return
 		case <-ping.C:
 			if !writeStream(ctrl, w, ": ping\n\n") {
 				return
 			}
 		case <-changed:
-			if !sleep(ctx, s.coalesceEvery-time.Since(last)) {
+			if !sleep(ctx, s.stop, s.coalesceEvery-time.Since(last)) {
 				return
 			}
 			changed = s.st.Changed()
@@ -59,15 +62,15 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sleep waits for d, or until ctx is done. It says whether the wait was over.
-func sleep(ctx context.Context, d time.Duration) bool {
-	if d <= 0 {
-		return ctx.Err() == nil
-	}
-	t := time.NewTimer(d)
+// sleep waits for d, or until ctx is done or stop is closed. It says whether
+// the wait was over.
+func sleep(ctx context.Context, stop <-chan struct{}, d time.Duration) bool {
+	t := time.NewTimer(max(d, 0))
 	defer t.Stop()
 	select {
 	case <-ctx.Done():
+		return false
+	case <-stop:
 		return false
 	case <-t.C:
 		return true

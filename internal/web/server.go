@@ -67,8 +67,9 @@ type Server struct {
 	timings *timings
 	mux     *http.ServeMux
 
-	pingEvery     time.Duration // how often the event stream keeps itself alive
-	coalesceEvery time.Duration // how long the event stream waits before it writes
+	pingEvery     time.Duration   // how often the event stream keeps itself alive
+	coalesceEvery time.Duration   // how long the event stream waits before it writes
+	stop          <-chan struct{} // closed when the server shuts down; nil never is
 }
 
 // store is what the server reads: the current snapshot, and the channel the
@@ -95,6 +96,13 @@ func NewServer(cfg config.Config, st *state.Store, opts ...Option) http.Handler 
 
 // Option configures a Server.
 type Option func(*Server)
+
+// WithStop gives the server a channel whose close ends every open event
+// stream. http.Server.Shutdown waits for running handlers and cancels none of
+// their requests, so serve closes it from RegisterOnShutdown.
+func WithStop(stop <-chan struct{}) Option {
+	return func(s *Server) { s.stop = stop }
+}
 
 // WithInventory gives the server the inventory it compares the tools with.
 // Without it the server knows no hosts.
@@ -370,5 +378,5 @@ func (s *Server) serveStatus(w http.ResponseWriter, r *http.Request) {
 			v.Warnings = append(v.Warnings, name+": "+a+", "+cmp.Or(src.Err, "no data"))
 		}
 	}
-	s.render(w, "status.html", page{Tab: "", Needs: s.buildHome(snap, now).needs, Clock: s.clock(now), Seq: snap.Seq, Main: v})
+	s.render(w, "status.html", page{Tab: "", Needs: len(s.buildHome(snap, now).Needs), Clock: s.clock(now), Seq: snap.Seq, Main: v})
 }
