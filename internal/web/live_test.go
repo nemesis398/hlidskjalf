@@ -376,13 +376,13 @@ func TestEventsReturnsWhenTheContextIsDone(t *testing.T) {
 	}
 }
 
-// live.js stays small and holds no framework.
+// live.js stays small, holds no framework and recovers from a closed stream.
 func TestLiveScriptIsSmall(t *testing.T) {
 	js := readStatic(t, "live.js")
-	if n := len(js); n >= 1024 {
-		t.Errorf("live.js is %d bytes, budget 1 KB", n)
+	if n := len(js); n >= 2048 {
+		t.Errorf("live.js is %d bytes, budget 2 KB", n)
 	}
-	for _, want := range []string{`new EventSource("/events")`, "DOMParser", "location.reload()", "redirected"} {
+	for _, want := range []string{`new EventSource("/events")`, "DOMParser", "location.reload()", `redirect: "manual"`, "opaqueredirect", "readyState === 2"} {
 		if !strings.Contains(js, want) {
 			t.Errorf("live.js lacks %q", want)
 		}
