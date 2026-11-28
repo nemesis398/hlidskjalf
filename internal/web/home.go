@@ -279,7 +279,7 @@ func (s *Server) alertsCell(snap *state.Snapshot, now time.Time) (cell, []needIt
 	var needs []needItem
 	open := 0
 	for _, a := range snap.Alerts {
-		if a.At.Before(now.Add(-24*time.Hour)) || s.away[a.Subject] && (a.Source == "kuma" || strings.HasPrefix(a.Text, "Status")) {
+		if a.At.Before(now.Add(-day)) || s.away[a.Subject] && (a.Source == "kuma" || strings.HasPrefix(a.Text, "Status")) {
 			continue
 		}
 		shown = append(shown, a)
