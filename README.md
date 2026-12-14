@@ -19,10 +19,9 @@ The project is young. This is what the code does now:
 - **Reading only:** the hub reads Beszel and Kuma and writes nothing to either.
 - **Tools:** `inventory render` turns an Ansible-style inventory into JSON, `token new` makes a scoped token and prints the hash for the configuration.
 
-|  |  |
-| --- | --- |
-| ![The Machines page: each host of the inventory with its Beszel system and its Kuma monitors, a host without either marked missing](docs/coverage.webp) | ![The Status page: the state and age of each source and the expiry date of the Beszel token](docs/status.webp) |
-| Machines: what the inventory names against what Beszel and Kuma watch. | Status: how fresh each source is. |
+![The Machines page: each host of the inventory with its Beszel system and its Kuma monitors, a host without either marked missing](docs/coverage.webp)
+
+The Machines page: what the inventory names against what Beszel and Kuma watch.
 
 The pictures show a local copy with invented machines and made-up data.
 
